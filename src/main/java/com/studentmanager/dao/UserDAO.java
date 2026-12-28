@@ -1,5 +1,6 @@
 package com.studentmanager.dao;
 
+import com.studentmanager.model.Role;
 import com.studentmanager.model.User;
 import com.studentmanager.util.DBConnection;
 import com.studentmanager.util.PasswordUtil;
@@ -7,47 +8,57 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 /** Truy xuất bảng users. */
 public class UserDAO {
 
     /**
-     * Kiểm tra đăng nhập.
+     * Kiểm tra tên đăng nhập và mật khẩu.
      *
-     * @return User nếu đúng tài khoản/mật khẩu, null nếu sai.
+     * @return tài khoản nếu đúng (kể cả đang bị khóa), rỗng nếu sai
      */
-    public User login(String username, String password) throws SQLException {
-        String sql = "SELECT user_id, username, full_name, role FROM users "
-                + "WHERE username = ? AND password_hash = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+    public Optional<User> authenticate(String username, char[] password) throws SQLException {
+        String sql = "SELECT user_id, username, full_name, role, is_active, password_hash FROM users WHERE username = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, username);
-            ps.setString(2, PasswordUtil.hash(password));
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return new User(rs.getInt("user_id"), rs.getString("username"),
-                            rs.getString("full_name"), User.Role.valueOf(rs.getString("role")));
+                if (rs.next() && PasswordUtil.verify(password, rs.getString("password_hash"))) {
+                    return Optional.of(map(rs));
                 }
-                return null;
+                return Optional.empty();
             }
         }
     }
 
-    /**
-     * Đổi mật khẩu.
-     *
-     * @return true nếu đổi thành công, false nếu mật khẩu cũ sai.
-     */
-    public boolean changePassword(int userId, String oldPassword, String newPassword) throws SQLException {
-        String sql = "UPDATE users SET password_hash = ? WHERE user_id = ? AND password_hash = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, PasswordUtil.hash(newPassword));
-            ps.setInt(2, userId);
-            ps.setString(3, PasswordUtil.hash(oldPassword));
-            return ps.executeUpdate() > 0;
+    public List<User> search(String keyword) throws SQLException {
+        String sql = """
+                SELECT user_id, username, full_name, role, is_active FROM users
+                WHERE username LIKE ? OR full_name LIKE ?
+                ORDER BY username""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            String pattern = DaoUtil.contains(keyword);
+            ps.setNString(1, pattern);
+            ps.setNString(2, pattern);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<User> list = new ArrayList<>();
+                while (rs.next()) {
+                    list.add(map(rs));
+                }
+                return list;
+            }
         }
     }
 
-    // TODO (mở rộng): findAll, insert, update, delete để làm màn hình Quản lý tài khoản cho ADMIN.
+    // TODO(Sơn) 1.2: changePassword(userId, matKhauMoi) - băm bằng PasswordUtil.hash
+    // TODO(Sơn) 1.3: insert, update, setActive (khóa thay cho xóa), resetPassword
+
+    private User map(ResultSet rs) throws SQLException {
+        return new User(rs.getInt("user_id"), rs.getString("username"), rs.getString("full_name"),
+                Role.valueOf(rs.getString("role")), rs.getBoolean("is_active"));
+    }
 }

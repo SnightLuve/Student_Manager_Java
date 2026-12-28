@@ -1,38 +1,9 @@
 package com.studentmanager.model;
 
-/** Tài khoản đăng nhập hệ thống (bảng users). */
-public class User {
-
-    public enum Role { ADMIN, USER }
-
-    private int userId;
-    private String username;
-    private String fullName;
-    private Role role;
-
-    public User() {
-    }
-
-    public User(int userId, String username, String fullName, Role role) {
-        this.userId = userId;
-        this.username = username;
-        this.fullName = fullName;
-        this.role = role;
-    }
+/** Tài khoản đăng nhập (bảng users). Không chứa mật khẩu. */
+public record User(int userId, String username, String fullName, Role role, boolean active) {
 
     public boolean isAdmin() {
         return role == Role.ADMIN;
     }
-
-    public int getUserId() { return userId; }
-    public void setUserId(int userId) { this.userId = userId; }
-
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-
-    public String getFullName() { return fullName; }
-    public void setFullName(String fullName) { this.fullName = fullName; }
-
-    public Role getRole() { return role; }
-    public void setRole(Role role) { this.role = role; }
 }

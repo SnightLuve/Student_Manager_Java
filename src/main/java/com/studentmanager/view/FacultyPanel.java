@@ -2,188 +2,94 @@ package com.studentmanager.view;
 
 import com.studentmanager.dao.FacultyDAO;
 import com.studentmanager.model.Faculty;
-import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.Session;
 import com.studentmanager.util.UiUtil;
 import com.studentmanager.util.ValidationException;
 import com.studentmanager.util.Validator;
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
-import java.awt.event.KeyEvent;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
+import javax.swing.JComponent;
 import javax.swing.JTextField;
-import javax.swing.table.DefaultTableModel;
 
-/** Màn hình quản lý khoa (CRUD đơn giản, chỉ ADMIN được thêm/sửa/xóa). */
-public class FacultyPanel extends JPanel implements Refreshable {
+/** Quản lý khoa. Đây là màn hình MẪU đầy đủ: các màn hình khác làm theo lớp này. */
+public class FacultyPanel extends CrudPanel<Faculty> {
 
-    private final JTextField txtId = new JTextField(10);
-    private final JTextField txtName = new JTextField(25);
-    private final JButton btnAdd = new JButton("Thêm");
-    private final JButton btnUpdate = new JButton("Sửa");
-    private final JButton btnDelete = new JButton("Xóa");
-    private final JButton btnClear = new JButton("Làm mới");
-    private final JTextField txtKeyword = new JTextField(20);
-    private final JButton btnSearch = new JButton("Tìm kiếm");
+    private final transient FacultyDAO facultyDAO = new FacultyDAO();
 
-    private final DefaultTableModel tableModel = UiUtil.readOnlyModel("Mã khoa", "Tên khoa");
-    private final JTable table = new JTable(tableModel);
-
-    private final FacultyDAO facultyDAO = new FacultyDAO();
-    private List<Faculty> currentList = new ArrayList<>();
+    private final JTextField txtId = new JTextField();
+    private final JTextField txtName = new JTextField();
+    private final JTextField txtPhone = new JTextField();
 
     public FacultyPanel() {
-        super(new BorderLayout(8, 8));
-        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        initComponents();
-        refreshData();
-    }
-
-    private void initComponents() {
-        JPanel form = FormHelper.createFormPanel("Thông tin khoa");
-        FormHelper.addField(form, 0, 0, "Mã khoa (*):", txtId);
-        FormHelper.addField(form, 0, 1, "Tên khoa (*):", txtName);
-
-        btnAdd.setMnemonic(KeyEvent.VK_T);
-        btnUpdate.setMnemonic(KeyEvent.VK_S);
-        btnDelete.setMnemonic(KeyEvent.VK_X);
-        btnClear.setMnemonic(KeyEvent.VK_M);
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 4));
-        buttons.add(btnAdd);
-        buttons.add(btnUpdate);
-        buttons.add(btnDelete);
-        buttons.add(btnClear);
-
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(form, BorderLayout.CENTER);
-        top.add(buttons, BorderLayout.SOUTH);
-
-        JPanel search = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        search.add(new JLabel("Từ khóa (mã, tên):"));
-        search.add(txtKeyword);
-        search.add(btnSearch);
-
-        UiUtil.setupTable(table, 0);
-        JPanel center = new JPanel(new BorderLayout());
-        center.setBorder(BorderFactory.createTitledBorder("Danh sách khoa"));
-        center.add(search, BorderLayout.NORTH);
-        center.add(new JScrollPane(table), BorderLayout.CENTER);
-
-        add(top, BorderLayout.NORTH);
-        add(center, BorderLayout.CENTER);
-
-        boolean admin = Session.isAdmin();
-        btnAdd.setEnabled(admin);
-        btnUpdate.setEnabled(admin);
-        btnDelete.setEnabled(admin);
-
-        btnAdd.addActionListener(e -> addFaculty());
-        btnUpdate.addActionListener(e -> updateFaculty());
-        btnDelete.addActionListener(e -> deleteFaculty());
-        btnClear.addActionListener(e -> clearForm());
-        btnSearch.addActionListener(e -> loadTable());
-        txtKeyword.addActionListener(e -> loadTable());
-        table.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
-                Faculty f = currentList.get(table.convertRowIndexToModel(table.getSelectedRow()));
-                txtId.setText(f.getFacultyId());
-                txtName.setText(f.getFacultyName());
-                txtId.setEditable(false);
-                btnAdd.setEnabled(false);
-            }
-        });
+        super("Quản lý khoa", "Mã khoa", "Tên khoa", "Số điện thoại");
+        initUi();
     }
 
     @Override
-    public void refreshData() {
-        txtKeyword.setText("");
-        loadTable();
-        clearForm();
+    protected List<Faculty> search(String keyword) throws SQLException {
+        return facultyDAO.search(keyword);
     }
 
-    private void loadTable() {
-        try {
-            currentList = facultyDAO.search(txtKeyword.getText().trim());
-            tableModel.setRowCount(0);
-            for (Faculty f : currentList) {
-                tableModel.addRow(new Object[]{f.getFacultyId(), f.getFacultyName()});
-            }
-        } catch (SQLException ex) {
-            MessageUtil.showDbError(this, ex, "tải danh sách khoa");
-        }
+    @Override
+    protected Object[] toRow(Faculty f) {
+        return new Object[] {f.facultyId(), f.facultyName(), f.phone()};
     }
 
-    private Faculty readForm() throws ValidationException {
-        return new Faculty(
-                Validator.code(txtId.getText(), "Mã khoa", 10, txtId),
-                Validator.required(txtName.getText(), "Tên khoa", 100, txtName));
+    @Override
+    protected JComponent createForm() {
+        return UiUtil.form(3, "Mã khoa *", txtId, "Tên khoa *", txtName, "Số điện thoại", txtPhone);
     }
 
-    private void clearForm() {
-        txtId.setText("");
-        txtName.setText("");
-        table.clearSelection();
+    @Override
+    protected void fillForm(Faculty f) {
+        txtId.setText(f.facultyId());
+        txtId.setEditable(false);   // không cho sửa khóa chính
+        txtName.setText(f.facultyName());
+        txtPhone.setText(f.phone());
+    }
+
+    @Override
+    protected void clearForm() {
         txtId.setEditable(true);
-        btnAdd.setEnabled(Session.isAdmin());
-    }
-
-    private void addFaculty() {
-        try {
-            Faculty f = readForm();
-            if (facultyDAO.existsById(f.getFacultyId())) {
-                MessageUtil.warning(this, "Mã khoa " + f.getFacultyId() + " đã tồn tại.");
-                return;
-            }
-            facultyDAO.insert(f);
-            MessageUtil.info(this, "Thêm khoa thành công.");
-            refreshData();
-        } catch (ValidationException ex) {
-            MessageUtil.showValidation(this, ex);
-        } catch (SQLException ex) {
-            MessageUtil.showDbError(this, ex, "thêm khoa");
+        for (JTextField field : List.of(txtId, txtName, txtPhone)) {
+            field.setText("");
+            field.putClientProperty("JComponent.outline", null);
         }
     }
 
-    private void updateFaculty() {
-        if (table.getSelectedRow() < 0) {
-            MessageUtil.warning(this, "Vui lòng chọn khoa cần sửa.");
-            return;
-        }
-        try {
-            facultyDAO.update(readForm());
-            MessageUtil.info(this, "Cập nhật khoa thành công.");
-            refreshData();
-        } catch (ValidationException ex) {
-            MessageUtil.showValidation(this, ex);
-        } catch (SQLException ex) {
-            MessageUtil.showDbError(this, ex, "cập nhật khoa");
-        }
+    @Override
+    protected Faculty readForm() throws ValidationException {
+        Validator v = new Validator();
+        Faculty faculty = new Faculty(
+                v.code(txtId, "Mã khoa", 10),
+                v.text(txtName, "Tên khoa", true, 100),
+                v.phone(txtPhone, "Số điện thoại", false));
+        v.throwIfInvalid();
+        return faculty;
     }
 
-    private void deleteFaculty() {
-        if (table.getSelectedRow() < 0) {
-            MessageUtil.warning(this, "Vui lòng chọn khoa cần xóa.");
-            return;
-        }
-        Faculty f = currentList.get(table.convertRowIndexToModel(table.getSelectedRow()));
-        if (!MessageUtil.confirm(this, "Bạn có chắc muốn xóa khoa " + f.getFacultyName() + "?")) {
-            return;
-        }
-        try {
-            facultyDAO.delete(f.getFacultyId());
-            MessageUtil.info(this, "Đã xóa khoa.");
-            refreshData();
-        } catch (SQLException ex) {
-            // Lỗi 547 (khoa còn lớp) sẽ được dịch thành thông báo dễ hiểu
-            MessageUtil.showDbError(this, ex, "xóa khoa");
-        }
+    @Override
+    protected void insert(Faculty f) throws SQLException {
+        facultyDAO.insert(f);
+    }
+
+    @Override
+    protected boolean update(Faculty f) throws SQLException {
+        return facultyDAO.update(f);
+    }
+
+    @Override
+    protected boolean delete(Faculty f) throws SQLException {
+        return facultyDAO.delete(f.facultyId());
+    }
+
+    @Override
+    protected boolean canEdit() {
+        return Session.isAdmin();
+    }
+
+    @Override
+    protected boolean canDelete() {
+        return Session.isAdmin();
     }
 }

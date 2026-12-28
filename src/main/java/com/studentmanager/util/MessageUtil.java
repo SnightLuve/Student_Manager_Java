@@ -2,88 +2,71 @@ package com.studentmanager.util;
 
 import java.awt.Component;
 import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.JOptionPane;
 
-/** Gom các hộp thoại JOptionPane và chuyển lỗi SQL thành thông báo dễ hiểu. */
+/** Hộp thoại dùng chung và phần dịch lỗi SQL Server sang tiếng Việt. */
 public final class MessageUtil {
 
-    private static final String TITLE = "Quản lý sinh viên";
-
-    // Mã lỗi SQL Server thường gặp
-    private static final int ERR_PK_VIOLATION = 2627;        // trùng PRIMARY KEY / UNIQUE constraint
-    private static final int ERR_UNIQUE_INDEX = 2601;        // trùng UNIQUE INDEX
-    private static final int ERR_CONSTRAINT_CONFLICT = 547;  // vi phạm FOREIGN KEY hoặc CHECK
-    private static final int ERR_LOGIN_FAILED = 18456;       // sai tài khoản/mật khẩu SQL Server
-    private static final int ERR_CANNOT_OPEN_DB = 4060;      // CSDL chưa tồn tại
+    private static final Logger LOGGER = Logger.getLogger(MessageUtil.class.getName());
 
     private MessageUtil() {
     }
 
     public static void info(Component parent, String message) {
-        JOptionPane.showMessageDialog(parent, message, TITLE, JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(parent, message, "Thông báo", JOptionPane.INFORMATION_MESSAGE);
     }
 
     public static void warning(Component parent, String message) {
-        JOptionPane.showMessageDialog(parent, message, TITLE, JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(parent, message, "Lưu ý", JOptionPane.WARNING_MESSAGE);
     }
 
     public static void error(Component parent, String message) {
-        JOptionPane.showMessageDialog(parent, message, TITLE, JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(parent, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
     }
 
-    /** Hộp thoại xác nhận Có/Không. Trả về true nếu người dùng chọn Có. */
-    public static boolean confirm(Component parent, String message) {
-        Object[] options = {"Có", "Không"};
-        int choice = JOptionPane.showOptionDialog(parent, message, "Xác nhận",
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[1]);
-        return choice == JOptionPane.YES_OPTION;
+    public static void validation(Component parent, ValidationException e) {
+        JOptionPane.showMessageDialog(parent, "Vui lòng sửa các lỗi sau:\n\n• " + String.join("\n• ", e.getErrors()),
+                "Dữ liệu chưa hợp lệ", JOptionPane.ERROR_MESSAGE);
     }
 
-    /** Hiển thị lỗi dữ liệu nhập và đặt focus vào ô bị lỗi. */
-    public static void showValidation(Component parent, ValidationException e) {
-        warning(parent, e.getMessage());
-        if (e.getField() != null) {
-            e.getField().requestFocusInWindow();
+    /** Hỏi trước khi xóa. Nút mặc định là Hủy để tránh bấm nhầm. */
+    public static boolean confirmDelete(Component parent, String message) {
+        Object[] options = {"Xóa", "Hủy"};
+        return JOptionPane.showOptionDialog(parent, message, "Xác nhận xóa", JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE, null, options, options[1]) == 0;
+    }
+
+    public static void dbError(Component parent, SQLException e) {
+        LOGGER.log(Level.WARNING, "Lỗi CSDL, mã " + e.getErrorCode(), e);
+        error(parent, translate(e));
+    }
+
+    /** Đổi mã lỗi của SQL Server thành câu người dùng hiểu được. */
+    static String translate(SQLException e) {
+        if (e instanceof DBConnection.ConfigException) {
+            return e.getMessage();
         }
-    }
-
-    /**
-     * Hiển thị lỗi SQL dưới dạng thông báo thân thiện.
-     *
-     * @param action mô tả thao tác đang làm, ví dụ "thêm sinh viên"
-     */
-    public static void showDbError(Component parent, SQLException e, String action) {
-        error(parent, "Lỗi khi " + action + ":\n" + translate(e));
-        e.printStackTrace();
-    }
-
-    public static String translate(SQLException e) {
-        String msg = e.getMessage() == null ? "" : e.getMessage();
+        String detail = String.valueOf(e.getMessage());
         switch (e.getErrorCode()) {
-            case ERR_PK_VIOLATION:
-            case ERR_UNIQUE_INDEX:
-                return "Dữ liệu bị trùng (mã hoặc giá trị duy nhất đã tồn tại).";
-            case ERR_CONSTRAINT_CONFLICT:
-                // Lỗi 547 dùng chung cho khóa ngoại và CHECK: phân biệt qua nội dung thông báo
-                if (msg.contains("REFERENCE constraint")) {
-                    return "Không thể xóa vì bản ghi đang được dữ liệu khác sử dụng.";
-                }
-                if (msg.contains("FOREIGN KEY constraint")) {
-                    return "Dữ liệu tham chiếu không tồn tại.";
-                }
-                return "Giá trị không thỏa ràng buộc của CSDL.";
-            case ERR_LOGIN_FAILED:
-                return "Sai tài khoản hoặc mật khẩu SQL Server trong db.properties.";
-            case ERR_CANNOT_OPEN_DB:
-                return "Chưa có CSDL. Hãy chạy file database/schema.sql trước.";
+            case 2627, 2601:
+                return "Dữ liệu bị trùng: mã, tên hoặc email này đã tồn tại.";
+            case 547:
+                return detail.contains("REFERENCE constraint")
+                        ? "Không xóa được vì đang có dữ liệu khác sử dụng mục này."
+                        : "Dữ liệu không thỏa ràng buộc của cơ sở dữ liệu.";
+            case 2628, 8152:
+                return "Có dữ liệu dài quá quy định.";
+            case 18456:
+                return "Sai tài khoản hoặc mật khẩu SQL Server trong file db.properties.";
+            case 4060:
+                return "Chưa có CSDL student_manager. Hãy chạy file database/schema.sql trước.";
             default:
-                break;
+                String state = e.getSQLState();
+                return state != null && state.startsWith("08")
+                        ? "Không kết nối được SQL Server.\nHãy kiểm tra dịch vụ SQL Server, TCP/IP và cổng trong db.properties."
+                        : "Có lỗi khi truy vấn cơ sở dữ liệu:\n" + detail;
         }
-        String state = e.getSQLState();
-        if (state != null && state.startsWith("08")) {
-            return "Không kết nối được cơ sở dữ liệu. Hãy kiểm tra SQL Server đã chạy, đã bật TCP/IP "
-                    + "và cấu hình trong db.properties.";
-        }
-        return msg;
     }
 }

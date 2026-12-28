@@ -6,11 +6,12 @@ import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.Session;
 import com.studentmanager.util.UiUtil;
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.Optional;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
@@ -19,93 +20,79 @@ import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
-import javax.swing.WindowConstants;
 
-/** Màn hình đăng nhập. */
+/** Cửa sổ đăng nhập. Chỉ mở cửa sổ chính khi đăng nhập đúng. */
 public class LoginFrame extends JFrame {
 
-    private final JTextField txtUsername = new JTextField(18);
-    private final JPasswordField txtPassword = new JPasswordField(18);
-    private final JButton btnLogin = new JButton("Đăng nhập");
-    private final JButton btnExit = new JButton("Thoát");
+    private final transient UserDAO userDAO = new UserDAO();
 
-    private final UserDAO userDAO = new UserDAO();
+    private final JTextField txtUsername = new JTextField();
+    private final JPasswordField txtPassword = new JPasswordField();
+    private final JLabel lblError = new JLabel(" ");
 
     public LoginFrame() {
-        super("Đăng nhập - Quản lý sinh viên");
-        setIconImage(UiUtil.appIcon());
-        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        initComponents();
-        pack();
+        super("Đăng nhập – Quản lý sinh viên");
+        setIconImages(UiUtil.appIcons());
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+        JLabel header = new JLabel("Quản lý sinh viên", UiUtil.icon("graduation-cap", 44), SwingConstants.CENTER);
+        header.setHorizontalTextPosition(SwingConstants.CENTER);
+        header.setVerticalTextPosition(SwingConstants.BOTTOM);
+        header.setFont(header.getFont().deriveFont(Font.BOLD, 22f));
+        header.setForeground(UiUtil.PRIMARY);
+
+        txtPassword.putClientProperty("FlatLaf.style", "showRevealButton: true");
+        lblError.setForeground(UiUtil.ERROR);
+        lblError.setBorder(BorderFactory.createEmptyBorder(4, 6, 0, 0));
+
+        JButton btnLogin = UiUtil.primaryButton("Đăng nhập", "log-in", (char) 0);
+        btnLogin.setPreferredSize(new Dimension(100, 38));
+        btnLogin.addActionListener(e -> login());
+        getRootPane().setDefaultButton(btnLogin);   // Enter để đăng nhập
+
+        JPanel center = new JPanel(new BorderLayout());
+        center.setOpaque(false);
+        center.add(UiUtil.form(1, "Tên đăng nhập", txtUsername, "Mật khẩu", txtPassword), BorderLayout.NORTH);
+        center.add(lblError, BorderLayout.CENTER);
+
+        JPanel content = new JPanel(new BorderLayout(0, 14));
+        content.setBackground(Color.WHITE);
+        content.setBorder(BorderFactory.createEmptyBorder(28, 48, 28, 48));
+        content.add(header, BorderLayout.NORTH);
+        content.add(center, BorderLayout.CENTER);
+        content.add(btnLogin, BorderLayout.SOUTH);
+        setContentPane(content);
+
+        setSize(420, 420);
         setResizable(false);
         setLocationRelativeTo(null);
     }
 
-    private void initComponents() {
-        JLabel title = new JLabel("QUẢN LÝ SINH VIÊN", SwingConstants.CENTER);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 22f));
-        title.setForeground(UiUtil.PRIMARY);
-        title.setBorder(BorderFactory.createEmptyBorder(20, 20, 6, 20));
-
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(10, 30, 10, 30));
-        GridBagConstraints gc = new GridBagConstraints();
-        gc.insets = new Insets(6, 6, 6, 6);
-        gc.anchor = GridBagConstraints.LINE_END;
-        gc.gridx = 0;
-        gc.gridy = 0;
-        form.add(new JLabel("Tên đăng nhập:"), gc);
-        gc.gridy = 1;
-        form.add(new JLabel("Mật khẩu:"), gc);
-        gc.gridx = 1;
-        gc.gridy = 0;
-        gc.fill = GridBagConstraints.HORIZONTAL;
-        form.add(txtUsername, gc);
-        gc.gridy = 1;
-        form.add(txtPassword, gc);
-
-        JPanel buttons = new JPanel();
-        buttons.setBorder(BorderFactory.createEmptyBorder(0, 0, 16, 0));
-        buttons.add(btnLogin);
-        buttons.add(btnExit);
-
-        add(title, BorderLayout.NORTH);
-        add(form, BorderLayout.CENTER);
-        add(buttons, BorderLayout.SOUTH);
-
-        getRootPane().setDefaultButton(btnLogin); // nhấn Enter để đăng nhập
-        btnLogin.addActionListener(e -> doLogin());
-        btnExit.addActionListener(e -> System.exit(0));
-    }
-
-    private void doLogin() {
+    private void login() {
         String username = txtUsername.getText().trim();
-        String password = new String(txtPassword.getPassword());
-
-        if (username.isEmpty()) {
-            MessageUtil.warning(this, "Vui lòng nhập tên đăng nhập.");
-            txtUsername.requestFocusInWindow();
+        char[] password = txtPassword.getPassword();
+        if (username.isEmpty() || password.length == 0) {
+            lblError.setText("Hãy nhập tên đăng nhập và mật khẩu.");
             return;
         }
-        if (password.isEmpty()) {
-            MessageUtil.warning(this, "Vui lòng nhập mật khẩu.");
-            txtPassword.requestFocusInWindow();
-            return;
-        }
-
         try {
-            User user = userDAO.login(username, password);
-            if (user == null) {
-                MessageUtil.error(this, "Sai tên đăng nhập hoặc mật khẩu.");
+            Optional<User> user = userDAO.authenticate(username, password);
+            if (user.isEmpty()) {
+                lblError.setText("Sai tên đăng nhập hoặc mật khẩu.");
                 txtPassword.setText("");
                 txtPassword.requestFocusInWindow();
-                return;
+            } else if (!user.get().active()) {
+                lblError.setText("Tài khoản đã bị khóa.");
+            } else {
+                Session.setCurrentUser(user.get());
+                new MainFrame().setVisible(true);
+                dispose();
             }
-            Session.login(user);
-            new MainFrame().setVisible(true);
-            dispose();
-        } catch (SQLException ex) {
-            MessageUtil.showDbError(this, ex, "đăng nhập");
+        } catch (SQLException e) {
+            // Cửa sổ vẫn mở, người dùng sửa cấu hình rồi bấm Đăng nhập để thử lại
+            MessageUtil.dbError(this, e);
+        } finally {
+            Arrays.fill(password, '\0');
         }
     }
 }

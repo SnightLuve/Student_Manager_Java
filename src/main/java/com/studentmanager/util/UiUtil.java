@@ -1,86 +1,145 @@
 package com.studentmanager.util;
 
+import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.Image;
-import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
-import java.net.URL;
-import javax.swing.ImageIcon;
+import java.awt.Insets;
+import java.util.List;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTable;
-import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
 
-/** Tiện ích giao diện dùng chung: theme, icon, bảng. */
+/** Màu sắc, icon và các thành phần giao diện dùng chung. */
 public final class UiUtil {
 
-    public static final Color PRIMARY = new Color(0x1E88E5);
+    public static final Color PRIMARY = new Color(0x1F4E79);
+    public static final Color BORDER = new Color(0xD5DDE5);
+    public static final Color MUTED = new Color(0x5B6B7A);
+    public static final Color ERROR = new Color(0xB3261E);
+
+    private static final Color SELECTION = new Color(0xCFE0F0);
 
     private UiUtil() {
     }
 
-    /** Cài Look and Feel FlatLaf; nếu lỗi thì dùng Nimbus. */
-    public static void setupLookAndFeel() {
-        try {
-            UIManager.setLookAndFeel("com.formdev.flatlaf.FlatLightLaf");
-            UIManager.put("Component.arc", 8);
-            UIManager.put("Button.arc", 8);
-            UIManager.put("Table.showHorizontalLines", true);
-            UIManager.put("Table.rowHeight", 26);
-        } catch (Exception e) {
-            try {
-                UIManager.setLookAndFeel("javax.swing.plaf.nimbus.NimbusLookAndFeel");
-            } catch (Exception ignored) {
-                // dùng Look and Feel mặc định
-            }
+    public static void setupTheme() {
+        FlatLightLaf.setup();
+        UIManager.put("Component.arc", 6);
+        UIManager.put("Button.arc", 6);
+        UIManager.put("TabbedPane.selectedBackground", new Color(0xDCE8F3));
+        UIManager.put("TitlePane.unifiedBackground", false);
+        UIManager.put("TitlePane.background", PRIMARY);
+        UIManager.put("TitlePane.inactiveBackground", PRIMARY);
+        UIManager.put("TitlePane.foreground", Color.WHITE);
+        UIManager.put("TitlePane.inactiveForeground", Color.WHITE);
+        UIManager.put("TitlePane.menuBarEmbedded", false);
+        UIManager.put("Table.cellMargins", new Insets(2, 8, 2, 8));
+        UIManager.put("Table.selectionBackground", SELECTION);
+        UIManager.put("Table.selectionForeground", Color.BLACK);
+        UIManager.put("Table.selectionInactiveBackground", SELECTION);
+        UIManager.put("Table.selectionInactiveForeground", Color.BLACK);
+    }
+
+    /** Icon SVG trong resources/images, ví dụ icon("plus", 16). */
+    public static Icon icon(String name, int size) {
+        return new FlatSVGIcon("images/" + name + ".svg", size, size);
+    }
+
+    public static List<Image> appIcons() {
+        return List.of(16, 32, 48).stream()
+                .map(size -> new FlatSVGIcon("images/graduation-cap-white.svg", size, size).getImage())
+                .toList();
+    }
+
+    public static JButton button(String text, String iconName, char mnemonic) {
+        JButton button = new JButton(text, icon(iconName, 16));
+        button.setMargin(new Insets(6, 12, 6, 12));
+        if (mnemonic != 0) {
+            button.setMnemonic(mnemonic);
         }
+        return button;
     }
 
-    /** Icon chương trình: dùng /images/app.png nếu có, nếu không thì tự vẽ. */
-    public static Image appIcon() {
-        URL url = UiUtil.class.getResource("/images/app.png");
-        if (url != null) {
-            return new ImageIcon(url).getImage();
+    /** Nút chính của màn hình, nền xanh chữ trắng. */
+    public static JButton primaryButton(String text, String iconName, char mnemonic) {
+        JButton button = button(text, iconName + "-white", mnemonic);
+        button.setBackground(PRIMARY);
+        button.setForeground(Color.WHITE);
+        return button;
+    }
+
+    public static JLabel title(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(label.getFont().deriveFont(Font.BOLD, 22f));
+        label.setForeground(PRIMARY);
+        return label;
+    }
+
+    /**
+     * Biểu mẫu dạng lưới, nhãn nằm trên ô nhập.
+     *
+     * @param columns số cột
+     * @param labelsAndFields lần lượt: nhãn, ô nhập, nhãn, ô nhập...
+     */
+    public static JPanel form(int columns, Object... labelsAndFields) {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setOpaque(false);
+        GridBagConstraints c = new GridBagConstraints();
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+        for (int i = 0; i < labelsAndFields.length / 2; i++) {
+            JLabel label = new JLabel((String) labelsAndFields[2 * i]);
+            JComponent field = (JComponent) labelsAndFields[2 * i + 1];
+            label.setLabelFor(field);
+            field.setPreferredSize(new Dimension(120, 32));
+            c.gridx = i % columns;
+            c.gridy = i / columns * 2;
+            c.insets = new Insets(6, 6, 2, 6);
+            panel.add(label, c);
+            c.gridy++;
+            c.insets = new Insets(0, 6, 4, 6);
+            panel.add(field, c);
         }
-        BufferedImage img = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setColor(PRIMARY);
-        g.fillRoundRect(0, 0, 64, 64, 16, 16);
-        g.setColor(Color.WHITE);
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 28));
-        String text = "SV";
-        int w = g.getFontMetrics().stringWidth(text);
-        g.drawString(text, (64 - w) / 2, 42);
-        g.dispose();
-        return img;
+        return panel;
     }
 
-    /** Tạo model cho JTable không cho sửa trực tiếp trên ô. */
-    public static DefaultTableModel readOnlyModel(String... columns) {
-        return new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
-    }
-
-    /** Cấu hình chung cho JTable: chọn 1 dòng, không kéo cột, căn giữa các cột chỉ định. */
-    public static void setupTable(JTable table, int... centerColumns) {
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.getTableHeader().setReorderingAllowed(false);
+    public static void setupTable(JTable table) {
+        table.setRowHeight(30);
+        table.setShowHorizontalLines(true);
         table.setAutoCreateRowSorter(true);
         table.setFillsViewportHeight(true);
-        DefaultTableCellRenderer center = new DefaultTableCellRenderer();
-        center.setHorizontalAlignment(SwingConstants.CENTER);
-        for (int col : centerColumns) {
-            table.getColumnModel().getColumn(col).setCellRenderer(center);
+        table.getTableHeader().setReorderingAllowed(false);
+        table.getTableHeader().setFont(table.getFont().deriveFont(Font.BOLD));
+        // Số căn phải để dễ so sánh
+        DefaultTableCellRenderer right = new DefaultTableCellRenderer();
+        right.setHorizontalAlignment(SwingConstants.RIGHT);
+        table.setDefaultRenderer(Number.class, right);
+    }
+
+    /** Chia độ rộng cột theo nội dung dài nhất, để tên và email không bị cắt. */
+    public static void fitColumns(JTable table) {
+        for (int column = 0; column < table.getColumnCount(); column++) {
+            TableColumn tableColumn = table.getColumnModel().getColumn(column);
+            int width = table.getTableHeader().getDefaultRenderer()
+                    .getTableCellRendererComponent(table, tableColumn.getHeaderValue(), false, false, -1, column)
+                    .getPreferredSize().width;
+            for (int row = 0; row < table.getRowCount(); row++) {
+                width = Math.max(width, table.prepareRenderer(table.getCellRenderer(row, column), row, column)
+                        .getPreferredSize().width);
+            }
+            tableColumn.setPreferredWidth(width + 8);
         }
     }
 }

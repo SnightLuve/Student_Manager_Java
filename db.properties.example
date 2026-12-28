@@ -1,0 +1,4 @@
+# Chép file này thành db.properties (cùng thư mục, hoặc cạnh file .jar) rồi sửa mật khẩu.
+db.url=jdbc:sqlserver://localhost:1433;databaseName=student_manager;encrypt=true;trustServerCertificate=true;loginTimeout=5
+db.user=sa
+db.password=mat_khau_sa_cua_ban

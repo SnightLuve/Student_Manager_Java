@@ -5,122 +5,126 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
-import javax.swing.JComponent;
+import javax.swing.text.JTextComponent;
 
 /**
- * Các hàm kiểm tra dữ liệu nhập. Mỗi hàm ném {@link ValidationException}
- * với thông báo tiếng Việt rõ ràng nếu dữ liệu không hợp lệ.
+ * Kiểm tra dữ liệu trên biểu mẫu. Mỗi hàm đọc một ô, đánh dấu đỏ nếu sai và gom lỗi lại.
+ * Gọi {@link #throwIfInvalid()} sau khi đã đọc hết các ô.
+ *
+ * <p>Ô không bắt buộc mà để trống thì hàm trả về null.
  */
 public final class Validator {
 
-    /** Định dạng ngày dùng thống nhất trên giao diện. */
+    /** STRICT để từ chối ngày không tồn tại như 31/02. */
     public static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
-    private static final Pattern EMAIL = Pattern.compile("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$");
-    private static final Pattern PHONE = Pattern.compile("^0\\d{9}$");
-    private static final Pattern CODE = Pattern.compile("^[A-Za-z0-9_]+$");
+    private static final Pattern CODE = Pattern.compile("[A-Za-z0-9_-]+");
+    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}");
+    private static final Pattern PHONE = Pattern.compile("0\\d{9}");
 
-    private Validator() {
-    }
+    private final List<String> errors = new ArrayList<>();
 
-    /** Bắt buộc nhập + giới hạn độ dài. Trả về chuỗi đã trim. */
-    public static String required(String value, String label, int maxLength, JComponent field)
-            throws ValidationException {
-        String v = value == null ? "" : value.trim();
-        if (v.isEmpty()) {
-            throw new ValidationException(label + " không được để trống.", field);
+    /** Mã (khóa chính): bắt buộc, chỉ gồm chữ không dấu, số, gạch ngang, gạch dưới. */
+    public String code(JTextComponent field, String label, int maxLength) {
+        String value = text(field, label, true, maxLength);
+        if (value != null && !CODE.matcher(value).matches()) {
+            return fail(field, label + " chỉ gồm chữ không dấu, số, dấu - và _");
         }
-        return maxLength(v, label, maxLength, field);
+        return value == null ? null : value.toUpperCase();
     }
 
-    /** Không bắt buộc nhập nhưng giới hạn độ dài. Trả về null nếu rỗng. */
-    public static String optional(String value, String label, int maxLength, JComponent field)
-            throws ValidationException {
-        String v = value == null ? "" : value.trim();
-        return v.isEmpty() ? null : maxLength(v, label, maxLength, field);
-    }
-
-    private static String maxLength(String v, String label, int max, JComponent field)
-            throws ValidationException {
-        if (v.length() > max) {
-            throw new ValidationException(label + " không được dài quá " + max + " ký tự.", field);
+    public String text(JTextComponent field, String label, boolean required, int maxLength) {
+        String value = field.getText().trim();
+        field.putClientProperty("JComponent.outline", null);
+        if (value.isEmpty()) {
+            return required ? fail(field, label + " không được để trống") : null;
         }
-        return v;
-    }
-
-    /** Mã (khóa chính): bắt buộc, chỉ gồm chữ không dấu, số, gạch dưới. */
-    public static String code(String value, String label, int maxLength, JComponent field)
-            throws ValidationException {
-        String v = required(value, label, maxLength, field).toUpperCase();
-        if (!CODE.matcher(v).matches()) {
-            throw new ValidationException(label + " chỉ gồm chữ không dấu, số và dấu gạch dưới.", field);
+        if (value.length() > maxLength) {
+            return fail(field, label + " dài tối đa " + maxLength + " ký tự");
         }
-        return v;
+        return value;
     }
 
-    public static String email(String value, JComponent field) throws ValidationException {
-        String v = optional(value, "Email", 100, field);
-        if (v != null && !EMAIL.matcher(v).matches()) {
-            throw new ValidationException("Email không đúng định dạng (ví dụ: ten@example.com).", field);
+    public String email(JTextComponent field, String label, boolean required) {
+        String value = text(field, label, required, 100);
+        if (value != null && !EMAIL.matcher(value).matches()) {
+            return fail(field, label + " không đúng định dạng");
         }
-        return v;
+        return value;
     }
 
-    public static String phone(String value, JComponent field) throws ValidationException {
-        String v = optional(value, "Số điện thoại", 15, field);
-        if (v != null && !PHONE.matcher(v).matches()) {
-            throw new ValidationException("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.", field);
+    public String phone(JTextComponent field, String label, boolean required) {
+        String value = text(field, label, required, 15);
+        if (value != null && !PHONE.matcher(value).matches()) {
+            return fail(field, label + " phải có 10 chữ số, bắt đầu bằng 0");
         }
-        return v;
+        return value;
     }
 
-    /** Ngày dạng dd/MM/yyyy, không được ở tương lai. */
-    public static LocalDate pastDate(String value, String label, JComponent field) throws ValidationException {
-        String v = required(value, label, 10, field);
+    public LocalDate date(JTextComponent field, String label, boolean required) {
+        String value = text(field, label, required, 10);
+        if (value == null) {
+            return null;
+        }
         try {
-            LocalDate date = LocalDate.parse(v, DATE_FORMAT);
-            if (date.isAfter(LocalDate.now())) {
-                throw new ValidationException(label + " không được lớn hơn ngày hiện tại.", field);
-            }
-            return date;
+            return LocalDate.parse(value, DATE_FORMAT);
         } catch (DateTimeParseException e) {
-            throw new ValidationException(label + " không hợp lệ. Định dạng đúng: dd/MM/yyyy.", field);
+            return fail(field, label + " không hợp lệ, nhập theo dạng dd/MM/yyyy");
         }
     }
 
-    /** Số nguyên trong khoảng [min, max]. */
-    public static int intInRange(String value, String label, int min, int max, JComponent field)
-            throws ValidationException {
-        String v = required(value, label, 11, field);
+    /** Số nguyên bắt buộc trong khoảng [min, max]. */
+    public Integer integer(JTextComponent field, String label, int min, int max) {
+        String value = text(field, label, true, 10);
+        if (value == null) {
+            return null;
+        }
         try {
-            int n = Integer.parseInt(v);
-            if (n < min || n > max) {
-                throw new ValidationException(label + " phải từ " + min + " đến " + max + ".", field);
+            int number = Integer.parseInt(value);
+            if (number >= min && number <= max) {
+                return number;
             }
-            return n;
         } catch (NumberFormatException e) {
-            throw new ValidationException(label + " phải là số nguyên.", field);
+            // Báo cùng một lỗi với trường hợp ngoài khoảng ở bên dưới
+        }
+        return fail(field, label + " phải là số nguyên từ " + min + " đến " + max);
+    }
+
+    /** Điểm 0–10, tối đa 2 chữ số thập phân, chấp nhận dấu phẩy. Để trống nếu chưa có điểm. */
+    public BigDecimal score(JTextComponent field, String label) {
+        String value = text(field, label, false, 10);
+        if (value == null) {
+            return null;
+        }
+        if (value.matches("\\d{1,2}([.,]\\d{1,2})?")) {
+            BigDecimal number = new BigDecimal(value.replace(',', '.'));
+            if (number.compareTo(BigDecimal.TEN) <= 0) {
+                return number;
+            }
+        }
+        return fail(field, label + " phải là số từ 0 đến 10, tối đa 2 chữ số thập phân");
+    }
+
+    /** Lỗi riêng của từng màn hình, ví dụ ngày kết thúc phải sau ngày bắt đầu. */
+    public void require(boolean condition, String message) {
+        if (!condition) {
+            errors.add(message);
         }
     }
 
-    /** Số thực trong khoảng [min, max] (dùng cho điểm). */
-    public static BigDecimal decimalInRange(String value, String label, double min, double max, JComponent field)
-            throws ValidationException {
-        String v = required(value, label, 10, field).replace(',', '.');
-        try {
-            BigDecimal d = new BigDecimal(v);
-            if (d.doubleValue() < min || d.doubleValue() > max) {
-                throw new ValidationException(label + " phải từ " + min + " đến " + max + ".", field);
-            }
-            return d;
-        } catch (NumberFormatException e) {
-            throw new ValidationException(label + " phải là số.", field);
+    public void throwIfInvalid() throws ValidationException {
+        if (!errors.isEmpty()) {
+            throw new ValidationException(errors);
         }
     }
 
-    public static String formatDate(LocalDate date) {
-        return date == null ? "" : date.format(DATE_FORMAT);
+    private <R> R fail(JTextComponent field, String message) {
+        field.putClientProperty("JComponent.outline", "error");
+        errors.add(message);
+        return null;
     }
 }

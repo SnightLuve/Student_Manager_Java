@@ -1,18 +1,18 @@
 package com.studentmanager.util;
 
-import javax.swing.JComponent;
+import java.util.List;
 
-/** Lỗi dữ liệu nhập không hợp lệ; mang theo ô nhập bị lỗi để đặt focus vào. */
+/** Dữ liệu nhập không hợp lệ. Chứa mọi lỗi để báo cho người dùng một lần. */
 public class ValidationException extends Exception {
 
-    private final transient JComponent field;
+    private final transient List<String> errors;
 
-    public ValidationException(String message, JComponent field) {
-        super(message);
-        this.field = field;
+    public ValidationException(List<String> errors) {
+        super(String.join("\n", errors));
+        this.errors = List.copyOf(errors);
     }
 
-    public JComponent getField() {
-        return field;
+    public List<String> getErrors() {
+        return errors;
     }
 }

@@ -2,7 +2,7 @@ package com.studentmanager.util;
 
 import com.studentmanager.model.User;
 
-/** Lưu thông tin người dùng đang đăng nhập. */
+/** Người dùng đang đăng nhập. */
 public final class Session {
 
     private static User currentUser;
@@ -14,12 +14,8 @@ public final class Session {
         return currentUser;
     }
 
-    public static void login(User user) {
+    public static void setCurrentUser(User user) {
         currentUser = user;
-    }
-
-    public static void logout() {
-        currentUser = null;
     }
 
     public static boolean isAdmin() {

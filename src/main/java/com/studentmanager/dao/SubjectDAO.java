@@ -12,19 +12,27 @@ import java.util.List;
 /** Truy xuất bảng subjects. */
 public class SubjectDAO {
 
-    public List<Subject> findAll() throws SQLException {
-        String sql = "SELECT subject_id, subject_name, credits FROM subjects ORDER BY subject_id";
-        List<Subject> list = new ArrayList<>();
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                list.add(new Subject(rs.getString("subject_id"), rs.getString("subject_name"),
-                        rs.getInt("credits")));
+    public List<Subject> search(String keyword) throws SQLException {
+        String sql = """
+                SELECT subject_id, subject_name, credits, attendance_weight, midterm_weight
+                FROM subjects
+                WHERE subject_id LIKE ? OR subject_name LIKE ?
+                ORDER BY subject_id""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            String pattern = DaoUtil.contains(keyword);
+            ps.setNString(1, pattern);
+            ps.setNString(2, pattern);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<Subject> list = new ArrayList<>();
+                while (rs.next()) {
+                    list.add(new Subject(rs.getString("subject_id"), rs.getString("subject_name"), rs.getInt("credits"),
+                            rs.getInt("attendance_weight"), rs.getInt("midterm_weight")));
+                }
+                return list;
             }
         }
-        return list;
     }
 
-    // TODO: search, existsById, insert, update, delete — làm theo mẫu FacultyDAO / StudentDAO.
+    // TODO(Sơn) 4.1: insert, update, delete - làm theo FacultyDAO
 }

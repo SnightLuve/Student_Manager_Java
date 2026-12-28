@@ -2,7 +2,9 @@
 
 > Bài tập lớn học phần **Công nghệ Java** — Ứng dụng desktop xây dựng bằng **Java Swing + JDBC + SQL Server**.
 
-Ứng dụng giúp phòng giáo vụ quản lý **khoa, lớp, sinh viên, môn học và điểm**; có đăng nhập, phân quyền quản trị/người dùng, tìm kiếm, kiểm tra dữ liệu nhập và xử lý lỗi đầy đủ.
+Ứng dụng giúp phòng giáo vụ quản lý **khoa, lớp, sinh viên, môn học, học kỳ và điểm**.
+
+> **Trạng thái:** khung project. Đăng nhập và màn hình Khoa đã đủ chức năng; các màn hình khác mới xem và tìm kiếm. Xem mục [Chức năng](#-chức-năng).
 
 ---
 
@@ -56,21 +58,23 @@ JDBC kết nối qua mạng TCP và đăng nhập bằng tài khoản SQL Server
 Mở file [database/schema.sql](database/schema.sql) trong SSMS và nhấn **F5**, hoặc chạy bằng dòng lệnh:
 
 ```bash
-sqlcmd -S localhost -U sa -P mat_khau -i database/schema.sql
+sqlcmd -S localhost -U sa -P mat_khau -C -f 65001 -i database/schema.sql
 ```
 
-File này tạo CSDL `student_manager`, 6 bảng và dữ liệu mẫu.
+File này tạo CSDL `student_manager`, 8 bảng, 2 view và dữ liệu mẫu.
 ⚠️ Chạy lại file sẽ **xóa và tạo lại** toàn bộ dữ liệu.
 
 ### 4. Cấu hình kết nối
 
-Sửa file [src/main/resources/db.properties](src/main/resources/db.properties):
+Chép [db.properties.example](db.properties.example) thành `db.properties` trong thư mục gốc của project, rồi sửa mật khẩu:
 
 ```properties
-db.url=jdbc:sqlserver://localhost:1433;databaseName=student_manager;encrypt=true;trustServerCertificate=true
+db.url=jdbc:sqlserver://localhost:1433;databaseName=student_manager;encrypt=true;trustServerCertificate=true;loginTimeout=5
 db.user=sa
 db.password=mat_khau_sa_cua_ban
 ```
+
+`db.properties` nằm trong `.gitignore` nên mật khẩu không bị đưa lên GitHub. Mỗi người tự tạo file này trên máy mình.
 
 Nếu dùng instance có tên như `SQLEXPRESS` mà không cố định cổng 1433, viết `localhost\\SQLEXPRESS` thay cho `localhost:1433` và bật dịch vụ *SQL Server Browser*.
 
@@ -85,7 +89,7 @@ mvn clean package          # build ra target/student-manager.jar
 java -jar target/student-manager.jar
 ```
 
-**Chạy file .jar trên máy khác:** chép `student-manager.jar` sang máy đó, đặt thêm một file `db.properties` **cùng thư mục** với file .jar. File cấu hình bên ngoài sẽ được ưu tiên dùng, nên không cần build lại.
+**Chạy file .jar trên máy khác:** chép `student-manager.jar` sang máy đó, đặt file `db.properties` **cùng thư mục** với file .jar. Đổi cấu hình không cần build lại.
 
 ### Lỗi kết nối thường gặp
 
@@ -104,9 +108,9 @@ java -jar target/student-manager.jar
 | Tên đăng nhập | Mật khẩu   | Quyền          | Ghi chú                              |
 |---------------|------------|----------------|--------------------------------------|
 | `admin`       | `admin123` | Quản trị viên  | Toàn quyền                           |
-| `user`        | `user123`  | Người dùng     | Không được xóa sinh viên, không được sửa khoa |
+| `user`        | `user123`  | Người dùng     | Không được xóa dữ liệu, không được sửa danh mục, không thấy màn hình Tài khoản |
 
-Mật khẩu được lưu dạng băm **SHA-256**, không lưu bản rõ.
+Mật khẩu được băm bằng **PBKDF2** với muối ngẫu nhiên, không lưu bản rõ.
 
 ---
 
@@ -115,47 +119,27 @@ Mật khẩu được lưu dạng băm **SHA-256**, không lưu bản rõ.
 Tổ chức theo **mô hình phân lớp** (Model – DAO – View):
 
 ```
-Student_Manager/
+Student_Manager_Java/
 ├── pom.xml                         # Cấu hình Maven, thư viện, đóng gói .jar
+├── db.properties.example           # Mẫu cấu hình kết nối, chép thành db.properties
 ├── database/
 │   └── schema.sql                  # Tạo CSDL + dữ liệu mẫu
-└── src/main/
-    ├── java/com/studentmanager/
+└── src/
+    ├── main/java/com/studentmanager/
     │   ├── Main.java               # Điểm khởi chạy
-    │   ├── model/                  # Lớp thực thể (ánh xạ bảng)
-    │   │   ├── User.java
-    │   │   ├── Faculty.java        # Khoa
-    │   │   ├── ClassRoom.java      # Lớp
-    │   │   ├── Student.java        # Sinh viên
-    │   │   ├── Subject.java        # Môn học
-    │   │   └── Score.java          # Điểm
-    │   ├── dao/                    # Truy xuất CSDL — TOÀN BỘ câu lệnh SQL nằm ở đây
-    │   │   ├── UserDAO.java
-    │   │   ├── FacultyDAO.java
-    │   │   ├── ClassRoomDAO.java
-    │   │   ├── StudentDAO.java     # ⭐ DAO mẫu đầy đủ
-    │   │   ├── SubjectDAO.java
-    │   │   └── ScoreDAO.java
+    │   ├── model/                  # Lớp dữ liệu, mỗi bảng một record
+    │   ├── dao/                    # TOÀN BỘ câu lệnh SQL nằm ở đây
+    │   │   ├── FacultyDAO.java     # ⭐ DAO mẫu đầy đủ thêm, sửa, xóa, tìm
+    │   │   └── ...                 # DAO khác: đã có tìm kiếm
     │   ├── view/                   # Giao diện Swing (KHÔNG chứa SQL)
     │   │   ├── LoginFrame.java     # Đăng nhập
-    │   │   ├── MainFrame.java      # Cửa sổ chính: menu, toolbar, tab, thanh trạng thái
-    │   │   ├── ChangePasswordDialog.java
-    │   │   ├── StudentPanel.java   # ⭐ Màn hình mẫu đầy đủ CRUD
-    │   │   ├── FacultyPanel.java
-    │   │   ├── ListOnlyPanel.java  # Màn hình tạm (chỉ xem) cho Lớp / Môn học / Điểm
-    │   │   ├── FormHelper.java
-    │   │   └── Refreshable.java
-    │   └── util/                   # Tiện ích dùng chung
-    │       ├── DBConnection.java   # Mở kết nối JDBC từ db.properties
-    │       ├── PasswordUtil.java   # Băm mật khẩu SHA-256
-    │       ├── Validator.java      # Kiểm tra dữ liệu nhập
-    │       ├── ValidationException.java
-    │       ├── MessageUtil.java    # JOptionPane + dịch lỗi SQL sang tiếng Việt
-    │       ├── Session.java        # Người dùng đang đăng nhập
-    │       └── UiUtil.java         # Theme, icon, cấu hình JTable
-    └── resources/
-        ├── db.properties           # Cấu hình kết nối CSDL
-        └── images/                 # Ảnh, icon (đặt app.png để đổi icon chương trình)
+    │   │   ├── MainFrame.java      # Cửa sổ chính: menu, các màn hình, thanh trạng thái
+    │   │   ├── CrudPanel.java      # Khung chung của mọi màn hình quản lý
+    │   │   ├── FacultyPanel.java   # ⭐ Màn hình mẫu đầy đủ
+    │   │   └── ...                 # Màn hình khác: đã xem và tìm kiếm
+    │   └── util/                   # Kết nối, kiểm tra dữ liệu, thông báo, băm mật khẩu, giao diện
+    ├── main/resources/images/      # Icon SVG (Lucide, giấy phép ISC)
+    └── test/java/                  # Kiểm thử Validator và PasswordUtil
 ```
 
 **Luồng xử lý:** `View` (nhận thao tác người dùng, kiểm tra dữ liệu) → `DAO` (PreparedStatement) → `SQL Server`; kết quả trả về dưới dạng đối tượng `Model` rồi hiển thị lên `JTable`.
@@ -172,107 +156,137 @@ erDiagram
     CLASSES   ||--o{ STUDENTS : "gồm"
     STUDENTS  ||--o{ SCORES : "có"
     SUBJECTS  ||--o{ SCORES : "được chấm"
+    SEMESTERS ||--o{ SCORES : "thuộc"
+    USERS     ||--o{ ACTIVITY_LOGS : "thực hiện"
+
+    FACULTIES {
+        varchar faculty_id PK
+        nvarchar faculty_name UK
+        varchar phone
+    }
+
+    CLASSES {
+        varchar class_id PK
+        nvarchar class_name
+        smallint course_year
+        varchar faculty_id FK
+    }
+
+    STUDENTS {
+        varchar student_id PK
+        nvarchar full_name
+        nvarchar gender
+        date date_of_birth
+        varchar email UK
+        varchar phone
+        nvarchar address
+        varchar status
+        varbinary photo
+        varchar class_id FK
+    }
+
+    SUBJECTS {
+        varchar subject_id PK
+        nvarchar subject_name UK
+        tinyint credits
+        tinyint attendance_weight
+        tinyint midterm_weight
+    }
+
+    SEMESTERS {
+        varchar semester_id PK
+        nvarchar semester_name UK
+        date start_date
+        date end_date
+    }
+
+    SCORES {
+        varchar student_id PK,FK
+        varchar subject_id PK,FK
+        varchar semester_id PK,FK
+        decimal attendance_score
+        decimal midterm_score
+        decimal final_score
+    }
 
     USERS {
         int user_id PK
         varchar username UK
-        char password_hash
-        varchar full_name
-        enum role "ADMIN | USER"
+        varchar password_hash
+        nvarchar full_name
+        varchar role
+        bit is_active
     }
-    FACULTIES {
-        varchar faculty_id PK
-        varchar faculty_name UK
-    }
-    CLASSES {
-        varchar class_id PK
-        varchar class_name
-        smallint course_year
-        varchar faculty_id FK
-    }
-    STUDENTS {
-        varchar student_id PK
-        varchar full_name
-        enum gender
-        date date_of_birth
-        varchar email UK
-        varchar phone
-        varchar address
-        varchar class_id FK
-    }
-    SUBJECTS {
-        varchar subject_id PK
-        varchar subject_name
-        tinyint credits
-    }
-    SCORES {
-        varchar student_id PK,FK
-        varchar subject_id PK,FK
-        varchar semester PK
-        decimal score
+
+    ACTIVITY_LOGS {
+        bigint log_id PK
+        int user_id FK
+        varchar action
+        varchar table_name
+        varchar record_id
+        datetime2 created_at
     }
 ```
 
 ### Mô tả các bảng
 
-| Bảng        | Ý nghĩa       | Khóa chính                              | Khóa ngoại                                   |
-|-------------|---------------|-----------------------------------------|----------------------------------------------|
-| `users`     | Tài khoản     | `user_id`                               | —                                            |
-| `faculties` | Khoa          | `faculty_id`                            | —                                            |
-| `classes`   | Lớp           | `class_id`                              | `faculty_id` → `faculties`                   |
-| `students`  | Sinh viên     | `student_id`                            | `class_id` → `classes`                       |
-| `subjects`  | Môn học       | `subject_id`                            | —                                            |
-| `scores`    | Điểm          | (`student_id`, `subject_id`, `semester`) | `student_id` → `students`, `subject_id` → `subjects` |
+| Bảng | Ý nghĩa | Khóa chính | Khóa ngoại |
+|---|---|---|---|
+| `faculties` | Khoa | `faculty_id` | — |
+| `classes` | Lớp | `class_id` | `faculty_id` → `faculties` |
+| `students` | Sinh viên | `student_id` | `class_id` → `classes` |
+| `subjects` | Môn học | `subject_id` | — |
+| `semesters` | Học kỳ | `semester_id` | — |
+| `scores` | Điểm | `student_id`, `subject_id`, `semester_id` | `student_id` → `students`, `subject_id` → `subjects`, `semester_id` → `semesters` |
+| `users` | Tài khoản | `user_id` | — |
+| `activity_logs` | Nhật ký thao tác | `log_id` | `user_id` → `users` |
+
+View `vw_score_details` tính điểm tổng kết và điểm chữ; `vw_semester_gpa` tính điểm trung bình học kỳ thang 4. Các giá trị này không lưu trong bảng.
 
 **Ràng buộc chính:**
-- Không xóa được khoa còn lớp, lớp còn sinh viên, môn đã có điểm (`ON DELETE NO ACTION`).
+- Không xóa được khoa còn lớp, lớp còn sinh viên, môn hoặc học kỳ đã có điểm (`ON DELETE NO ACTION`).
 - Xóa sinh viên thì xóa luôn điểm của sinh viên đó (`ON DELETE CASCADE`).
-- `CHECK`: điểm trong khoảng 0–10, số tín chỉ 1–10, năm khóa ≥ 2000, giới tính và vai trò thuộc danh sách cho phép.
-- Tên đăng nhập và tên khoa là duy nhất (`UNIQUE`). Email sinh viên cũng duy nhất, nhưng dùng *filtered unique index* (`WHERE email IS NOT NULL`) để nhiều sinh viên có thể để trống email.
+- `CHECK`: điểm trong khoảng 0–10, số tín chỉ 1–10, tổng hệ số chuyên cần và giữa kỳ dưới 100, ngày kết thúc học kỳ sau ngày bắt đầu, năm khóa ≥ 2000, giới tính và vai trò thuộc danh sách cho phép.
+- Tên đăng nhập, tên khoa, tên môn và tên học kỳ là duy nhất (`UNIQUE`). Email sinh viên cũng duy nhất, nhưng dùng *filtered unique index* (`WHERE email IS NOT NULL`) để nhiều sinh viên có thể để trống email.
 - Cột chứa tiếng Việt dùng kiểu `NVARCHAR`, CSDL dùng collation `Vietnamese_CI_AS`.
 
 ---
 
 ## ✅ Chức năng
 
-Ký hiệu: ✅ đã có trong base · 🔲 nhóm cần làm tiếp
+Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm tiếp · 🔲 chưa làm. Trong mã nguồn, tìm `TODO(Huy)` và `TODO(Sơn)` để thấy chỗ cần viết.
 
-### Bắt buộc
-| Chức năng | Trạng thái |
-|---|---|
-| Đăng nhập (kiểm tra tài khoản, báo sai, chỉ vào được khi đúng) | ✅ |
-| Cửa sổ chính có tiêu đề, icon, menu, toolbar, thanh trạng thái | ✅ |
-| Quản lý **Sinh viên**: thêm, sửa, xóa, hiển thị, tìm kiếm, làm mới form | ✅ |
-| Quản lý **Khoa**: thêm, sửa, xóa, hiển thị, tìm kiếm | ✅ |
-| Quản lý **Lớp**: thêm, sửa, xóa, tìm kiếm (hiện mới chỉ xem danh sách) | 🔲 |
-| Quản lý **Môn học**: thêm, sửa, xóa, tìm kiếm (hiện mới chỉ xem danh sách) | 🔲 |
-| Quản lý **Điểm**: nhập, sửa, xóa, tìm kiếm (hiện mới chỉ xem danh sách) | 🔲 |
-| Hộp thoại xác nhận khi xóa | ✅ |
-| Kiểm tra dữ liệu: bắt buộc, kiểu dữ liệu, email, SĐT, ngày, độ dài, trùng khóa | ✅ |
-| Xử lý ngoại lệ: mất kết nối, sai tài khoản, trùng khóa, ràng buộc khóa ngoại, không tìm thấy | ✅ |
-
-### Mở rộng
-| Chức năng | Trạng thái |
-|---|---|
-| Phân quyền Quản trị / Người dùng | ✅ |
-| Đổi mật khẩu | ✅ |
-| Hiển thị thông tin người đăng nhập | ✅ |
-| Mã hóa mật khẩu (SHA-256) | ✅ |
-| Tìm kiếm kết hợp nhiều điều kiện + gần đúng (từ khóa + lọc lớp) | ✅ |
-| Phím tắt (Ctrl+1..5, F5, Ctrl+L, Ctrl+Q, Alt+T/S/X/M) | ✅ |
-| Giao diện co giãn theo cửa sổ, sắp xếp cột trên bảng | ✅ |
-| Quản lý tài khoản (ADMIN thêm/xóa người dùng) | 🔲 |
-| Thống kê điểm trung bình theo lớp/môn/học kỳ | 🔲 |
-| Biểu đồ thống kê | 🔲 |
-| Xuất Excel / PDF (gợi ý: Apache POI) | 🔲 |
-| Icon cho các nút chức năng | 🔲 |
+| Mã | Chức năng | Loại | Người làm | Trạng thái |
+|---|---|---|---|---|
+| 1.1 | Đăng nhập, đăng xuất | Bắt buộc | Sơn | ✅ |
+| 1.2 | Đổi mật khẩu | Mở rộng | Sơn | 🔲 |
+| 1.3 | Quản lý tài khoản, phân quyền | Mở rộng | Sơn | 🟡 |
+| 1.4 | Nhật ký thao tác | Mở rộng | Sơn | 🔲 |
+| 1.5 | Sao lưu, phục hồi CSDL | Mở rộng | Huy | 🔲 |
+| 2.1 | Quản lý khoa | Bắt buộc | Huy | ✅ |
+| 2.2 | Quản lý lớp | Bắt buộc | Huy | 🟡 |
+| 2.3 | Xem sinh viên theo lớp | Bắt buộc | Huy | 🔲 |
+| 3.1 | Thêm, sửa, xóa sinh viên | Bắt buộc | Huy | 🟡 |
+| 3.2 | Tìm kiếm nhiều điều kiện | Bắt buộc | Huy | 🟡 |
+| 3.3 | Ảnh sinh viên | Mở rộng | Huy | 🔲 |
+| 3.4 | Nhập từ Excel | Mở rộng | Huy | 🔲 |
+| 3.5 | Xuất Excel | Mở rộng | Huy | 🔲 |
+| 4.1 | Quản lý môn học | Bắt buộc | Sơn | 🟡 |
+| 4.2 | Quản lý học kỳ | Bắt buộc | Sơn | 🟡 |
+| 5.1 | Nhập, sửa, xóa điểm | Bắt buộc | Sơn | 🟡 |
+| 5.2 | Tính điểm tổng kết, điểm chữ | Bắt buộc | Sơn | ✅ |
+| 5.3 | Tìm và lọc điểm | Bắt buộc | Sơn | 🟡 |
+| 5.4 | In phiếu điểm PDF | Mở rộng | Sơn | 🔲 |
+| 6.1 | Số liệu tổng quan | Mở rộng | Huy | 🔲 |
+| 6.2 | Biểu đồ theo lớp, môn, học kỳ | Mở rộng | Huy | 🔲 |
+| 6.3 | Cảnh báo học tập | Mở rộng | Sơn | 🔲 |
 
 ### Phím tắt
 
 | Phím        | Chức năng                    |
 |-------------|------------------------------|
 | `Enter`     | Đăng nhập / Tìm kiếm         |
-| `Ctrl + 1..5` | Chuyển tab Sinh viên / Khoa / Lớp / Môn học / Điểm |
+| `Ctrl + 1..8` | Chuyển màn hình theo thứ tự bên trái |
 | `F5`        | Làm mới dữ liệu tab hiện tại |
 | `Alt + T / S / X / M` | Thêm / Sửa / Xóa / Làm mới form |
 | `Ctrl + L`  | Đăng xuất                    |
@@ -285,13 +299,13 @@ Ký hiệu: ✅ đã có trong base · 🔲 nhóm cần làm tiếp
 
 | Yêu cầu | Cách đáp ứng trong mã nguồn |
 |---|---|
-| ≥ 4 bảng, có PK, FK, dữ liệu mẫu | 6 bảng trong `database/schema.sql` |
+| ≥ 4 bảng, có PK, FK, dữ liệu mẫu | 8 bảng trong `database/schema.sql` |
 | Không lưu dữ liệu bằng file / dữ liệu tĩnh | Mọi dữ liệu đọc/ghi qua DAO ↔ SQL Server |
 | Dùng `PreparedStatement` | Tất cả câu lệnh trong `dao/` |
 | Đóng kết nối, giải phóng tài nguyên | `try-with-resources` cho `Connection`, `PreparedStatement`, `ResultSet` |
 | Không viết SQL trong lớp giao diện | SQL chỉ nằm trong package `dao` |
-| JTable có tiêu đề cột, căn chỉnh, chọn dòng để sửa/xóa, tự làm mới | `UiUtil.setupTable`, `StudentPanel` |
-| JOptionPane thông báo + xác nhận xóa | `MessageUtil.info/warning/error/confirm` |
+| JTable có tiêu đề cột, căn chỉnh, chọn dòng để sửa/xóa, tự làm mới | `UiUtil.setupTable`, `CrudPanel` |
+| JOptionPane thông báo + xác nhận xóa | `MessageUtil.info/warning/error/confirmDelete` |
 | Không để chương trình tắt đột ngột | `try/catch` ở từng thao tác + `DefaultUncaughtExceptionHandler` trong `Main` |
 | Chạy độc lập sau khi cấu hình CSDL | File `.jar` + `db.properties` đặt cạnh file `.jar` |
 
@@ -303,30 +317,30 @@ Ký hiệu: ✅ đã có trong base · 🔲 nhóm cần làm tiếp
 - Đặt tên control theo tiền tố: `txt` (JTextField), `cbo` (JComboBox), `btn` (JButton), `tbl` (JTable), `mnu` (JMenu).
 - **Không** viết SQL trong `view`. View gọi DAO, DAO trả về Model.
 - Luôn dùng `PreparedStatement` + `try-with-resources`.
-- DAO ném `SQLException`, View bắt và hiển thị bằng `MessageUtil.showDbError(...)`.
+- DAO ném `SQLException`, View bắt và hiển thị bằng `MessageUtil.dbError(...)`.
 - Kiểm tra dữ liệu bằng `Validator` trước khi gọi DAO.
 - Chú thích (Javadoc) cho lớp và những đoạn xử lý quan trọng.
 
-### Thêm một màn hình quản lý mới (ví dụ: Môn học)
+### Làm tiếp một màn hình (ví dụ: Môn học)
 
-1. Viết đủ `search / existsById / insert / update / delete` trong `SubjectDAO`, làm theo `StudentDAO`.
-2. Tạo `SubjectPanel` bằng cách sao chép `FacultyPanel` (đơn giản) hoặc `StudentPanel` (có combo box và tìm kiếm kết hợp), rồi đổi trường và DAO.
-3. Trong `MainFrame.initTabs()`, thay `ListOnlyPanel` của tab đó bằng `new SubjectPanel()`.
+1. Viết `insert / update / delete` trong `SubjectDAO`, làm theo `FacultyDAO`.
+2. Trong `SubjectPanel`, thêm các ô nhập và ghi đè `createForm / fillForm / clearForm / readForm / insert / update / delete`, làm theo `FacultyPanel`. Nút lệnh, bảng, xác nhận xóa và báo lỗi đã có sẵn trong `CrudPanel`.
+3. Giới hạn quyền bằng `canEdit()` và `canDelete()`.
 
 ---
 
 ## 🗓 Kế hoạch thực hiện
 
-| Tuần | Nội dung | Sản phẩm | Trạng thái |
+| Tuần | Huy | Đỗ Minh Sơn | Kết quả cuối tuần |
 |---|---|---|---|
-| 1 | Lập nhóm, chọn đề tài, phân công | Danh sách thành viên, đề tài, kế hoạch | 🔲 |
-| 2 | Phân tích yêu cầu, thiết kế CSDL | Mô tả bài toán, danh sách chức năng, lược đồ CSDL | ✅ (bản nháp trong README) |
-| 3 | Tạo CSDL, dựng project, thiết kế giao diện | `schema.sql`, khung project, Login + Main Form | ✅ |
-| 4 | Kết nối JDBC, chức năng Thêm + Hiển thị | DAO + JTable | ✅ (Sinh viên, Khoa) |
-| 5 | Sửa, xóa, tìm kiếm, kiểm tra dữ liệu, ngoại lệ | CRUD đầy đủ cho mọi bảng | 🔲 Lớp, Môn học, Điểm |
-| 6 | Chức năng mở rộng, hoàn thiện giao diện, kiểm thử | Thống kê, xuất Excel, quản lý tài khoản... | 🔲 |
-| 7 | Viết báo cáo, slide | Báo cáo, slide, file SQL, source, `.jar` | 🔲 |
-| 8 | Bảo vệ | Demo + trả lời câu hỏi | 🔲 |
+| 1 | Lập kế hoạch, tạo nhánh Git | Khảo sát, viết mô tả bài toán | Đề tài được duyệt |
+| 2 | Chốt ERD, mô tả bảng | Chốt chức năng, phân quyền | Kiểm tra lần 1 |
+| 3 | Chạy schema.sql, đọc khung project | Chạy schema.sql, đọc khung project | Cả hai máy chạy được chương trình |
+| 4 | Thêm lớp, sinh viên | Thêm môn, học kỳ, điểm | Dữ liệu đi qua JDBC |
+| 5 | Sửa, xóa, lọc, kiểm tra dữ liệu | Sửa, xóa, lọc, kiểm tra dữ liệu | Kiểm tra lần 2: CRUD đầy đủ |
+| 6 | Ảnh, Excel, thống kê, biểu đồ, sao lưu | Tài khoản, nhật ký, phiếu điểm PDF, cảnh báo, đổi mật khẩu | Chương trình hoàn chỉnh, kiểm thử chéo |
+| 7 | Chương 2, 3, 4; đóng gói .jar; video | Chương 1, 3, kết luận; slide | Đủ hồ sơ nộp |
+| 8 | Demo phần mình | Demo phần mình | Kiểm tra lần 3 và bảo vệ |
 
 ### Cấu trúc báo cáo
 
@@ -342,6 +356,12 @@ Ký hiệu: ✅ đã có trong base · 🔲 nhóm cần làm tiếp
 
 | STT | Họ tên | MSSV | Nhiệm vụ |
 |---|---|---|---|
+| 1 | Huy |  | Khoa, lớp, sinh viên, Excel, thống kê, biểu đồ, sao lưu; báo cáo chương 2, 4 |
+| 2 | Đỗ Minh Sơn |  | Đăng nhập, tài khoản, nhật ký, môn học, học kỳ, điểm, phiếu điểm, cảnh báo học tập; báo cáo chương 1, kết luận |
+
+Chương 3 mỗi người viết phần mình làm.
+
+---|---|---|---|
 | 1 |  |  | Trưởng nhóm, CSDL, đăng nhập & phân quyền, báo cáo chương 1–2 |
 | 2 |  |  | Quản lý Lớp + Môn học (DAO + Panel) |
 | 3 |  |  | Quản lý Điểm + thống kê / biểu đồ |

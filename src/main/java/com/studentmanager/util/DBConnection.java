@@ -1,76 +1,72 @@
 package com.studentmanager.util;
 
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 
 /**
- * Quản lý kết nối CSDL qua JDBC.
- * <p>
- * Thứ tự đọc cấu hình:
- * <ol>
- *   <li>File {@code db.properties} trong thư mục đang chạy chương trình (cạnh file .jar).</li>
- *   <li>File {@code db.properties} đóng gói trong classpath (src/main/resources).</li>
- * </ol>
- * Mỗi lần gọi {@link #getConnection()} trả về một kết nối mới; nơi gọi phải đóng
- * kết nối bằng try-with-resources.
+ * Mở kết nối JDBC tới SQL Server theo file db.properties.
+ * Nơi gọi phải đóng kết nối bằng try-with-resources.
  */
 public final class DBConnection {
 
-    private static final String CONFIG_FILE = "db.properties";
-    private static final Properties CONFIG = loadConfig();
+    private static final String FILE_NAME = "db.properties";
 
     private DBConnection() {
     }
 
-    private static Properties loadConfig() {
-        Properties props = new Properties();
-        Path external = Paths.get(CONFIG_FILE);
-        try {
-            if (Files.exists(external)) {
-                try (InputStream in = new FileInputStream(external.toFile())) {
-                    props.load(new InputStreamReader(in, StandardCharsets.UTF_8));
-                }
-            } else {
-                try (InputStream in = DBConnection.class.getClassLoader().getResourceAsStream(CONFIG_FILE)) {
-                    if (in != null) {
-                        props.load(new InputStreamReader(in, StandardCharsets.UTF_8));
-                    }
-                }
-            }
-        } catch (IOException e) {
-            System.err.println("Không đọc được file cấu hình " + CONFIG_FILE + ": " + e.getMessage());
-        }
-        return props;
-    }
-
-    /** Mở một kết nối mới tới CSDL. */
     public static Connection getConnection() throws SQLException {
-        String url = CONFIG.getProperty("db.url");
-        if (url == null || url.isBlank()) {
-            throw new SQLException("Chưa cấu hình db.url trong file " + CONFIG_FILE, "08001");
-        }
-        // Tài khoản và mật khẩu lấy từ db.properties, không ghi cứng trong code
-        return DriverManager.getConnection(url,
-                CONFIG.getProperty("db.user", ""),
-                CONFIG.getProperty("db.password", ""));
+        Properties config = loadConfig();
+        return DriverManager.getConnection(
+                config.getProperty("db.url", ""),
+                config.getProperty("db.user", ""),
+                config.getProperty("db.password", ""));
     }
 
-    /** Kiểm tra nhanh xem có kết nối được CSDL hay không. */
-    public static boolean testConnection() {
-        try (Connection conn = getConnection()) {
-            return conn.isValid(3);
-        } catch (SQLException e) {
-            return false;
+    /** Đọc lại file ở mỗi lần kết nối, nên sửa cấu hình xong không cần mở lại chương trình. */
+    private static Properties loadConfig() throws SQLException {
+        Path file = findConfigFile();
+        if (file == null) {
+            throw new ConfigException("Không tìm thấy file db.properties.\n"
+                    + "Hãy chép db.properties.example thành db.properties rồi điền mật khẩu SQL Server.");
+        }
+        Properties config = new Properties();
+        try (InputStream in = Files.newInputStream(file)) {
+            config.load(in);
+        } catch (IOException e) {
+            throw new ConfigException("Không đọc được file " + file.toAbsolutePath());
+        }
+        if (config.getProperty("db.url", "").isBlank()) {
+            throw new ConfigException("File db.properties thiếu dòng db.url.");
+        }
+        return config;
+    }
+
+    /** Tìm ở thư mục đang chạy trước, sau đó ở thư mục chứa file .jar. */
+    private static Path findConfigFile() {
+        Path inWorkingDir = Path.of(FILE_NAME);
+        if (Files.isRegularFile(inWorkingDir)) {
+            return inWorkingDir;
+        }
+        try {
+            Path code = Path.of(DBConnection.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            Path besideJar = code.resolveSibling(FILE_NAME);
+            return Files.isRegularFile(besideJar) ? besideJar : null;
+        } catch (URISyntaxException e) {
+            return null;
+        }
+    }
+
+    /** Lỗi cấu hình, thông báo đã viết sẵn cho người dùng. */
+    public static final class ConfigException extends SQLException {
+        ConfigException(String message) {
+            super(message);
         }
     }
 }

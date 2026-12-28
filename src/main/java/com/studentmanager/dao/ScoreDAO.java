@@ -9,33 +9,37 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Truy xuất bảng scores. */
+/** Truy xuất bảng scores. Điểm tổng kết và điểm chữ đọc từ view vw_score_details. */
 public class ScoreDAO {
 
-    public List<Score> findAll() throws SQLException {
-        String sql = "SELECT sc.student_id, st.full_name, sc.subject_id, su.subject_name, sc.semester, sc.score "
-                + "FROM scores sc "
-                + "JOIN students st ON sc.student_id = st.student_id "
-                + "JOIN subjects su ON sc.subject_id = su.subject_id "
-                + "ORDER BY sc.semester, sc.student_id, sc.subject_id";
-        List<Score> list = new ArrayList<>();
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                Score s = new Score();
-                s.setStudentId(rs.getString("student_id"));
-                s.setStudentName(rs.getString("full_name"));
-                s.setSubjectId(rs.getString("subject_id"));
-                s.setSubjectName(rs.getString("subject_name"));
-                s.setSemester(rs.getString("semester"));
-                s.setScore(rs.getBigDecimal("score"));
-                list.add(s);
+    public List<Score> search(String keyword) throws SQLException {
+        String sql = """
+                SELECT student_id, full_name, class_id, subject_id, subject_name, credits, semester_id, semester_name,
+                       attendance_score, midterm_score, final_score, total_score, letter_grade
+                FROM vw_score_details
+                WHERE student_id LIKE ? OR full_name LIKE ? OR subject_name LIKE ?
+                ORDER BY semester_id DESC, student_id, subject_id""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            String pattern = DaoUtil.contains(keyword);
+            ps.setNString(1, pattern);
+            ps.setNString(2, pattern);
+            ps.setNString(3, pattern);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<Score> list = new ArrayList<>();
+                while (rs.next()) {
+                    list.add(new Score(rs.getString("student_id"), rs.getString("full_name"), rs.getString("class_id"),
+                            rs.getString("subject_id"), rs.getString("subject_name"), rs.getInt("credits"),
+                            rs.getString("semester_id"), rs.getString("semester_name"),
+                            rs.getBigDecimal("attendance_score"), rs.getBigDecimal("midterm_score"),
+                            rs.getBigDecimal("final_score"), rs.getBigDecimal("total_score"),
+                            rs.getString("letter_grade")));
+                }
+                return list;
             }
         }
-        return list;
     }
 
-    // TODO: search(studentId, subjectId, semester), insert, update, delete.
-    // TODO (thống kê): điểm trung bình theo lớp / môn / học kỳ (dùng AVG, GROUP BY).
+    // TODO(Sơn) 5.1: insert, update, delete trên bảng scores (khóa gồm 3 cột)
+    // TODO(Sơn) 5.3: thêm điều kiện lọc theo lớp, môn, học kỳ
 }

@@ -1,0 +1,295 @@
+package com.studentmanager.view;
+
+import com.studentmanager.util.MessageUtil;
+import com.studentmanager.util.UiUtil;
+import com.studentmanager.util.ValidationException;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.sql.SQLException;
+import java.util.List;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+import javax.swing.table.AbstractTableModel;
+
+/**
+ * Khung chung cho các màn hình quản lý: biểu mẫu ở trên, nút lệnh và ô tìm kiếm ở giữa, JTable ở dưới.
+ *
+ * <p>Lớp con chỉ cần cho biết các cột và cách đọc dữ liệu. Muốn có thêm, sửa, xóa thì ghi đè
+ * {@link #createForm()} cùng các hàm trong phần "Biểu mẫu", xem {@link FacultyPanel}.
+ *
+ * <p>Lớp con phải gọi {@link #initUi()} ở CUỐI hàm tạo, vì lúc đó các ô nhập của nó mới được tạo xong.
+ *
+ * @param <T> kiểu dữ liệu của một dòng
+ */
+public abstract class CrudPanel<T> extends JPanel implements Refreshable {
+
+    private final String title;
+    private final transient Rows rows;
+    private final JTable table;
+    private final JTextField txtKeyword = new JTextField(22);
+    private final JLabel lblCount = new JLabel(" ");
+
+    private JButton btnAdd;
+    private JButton btnUpdate;
+    private JButton btnDelete;
+
+    protected CrudPanel(String title, String... columns) {
+        this.title = title;
+        this.rows = new Rows(columns);
+        this.table = new JTable(rows);
+    }
+
+    // ----- Lớp con bắt buộc viết -----
+
+    /** Đọc danh sách từ DAO theo từ khóa (rỗng = tất cả). */
+    protected abstract List<T> search(String keyword) throws SQLException;
+
+    /** Giá trị các cột của một dòng, đúng thứ tự tên cột. */
+    protected abstract Object[] toRow(T item);
+
+    // ----- Biểu mẫu: ghi đè khi màn hình có thêm, sửa, xóa -----
+
+    /** @return biểu mẫu nhập liệu, hoặc null nếu màn hình chỉ xem */
+    protected JComponent createForm() {
+        return null;
+    }
+
+    /** Đưa dữ liệu dòng đang chọn lên biểu mẫu. */
+    protected void fillForm(T item) {
+    }
+
+    /** Xóa trắng biểu mẫu và bỏ đánh dấu lỗi. */
+    protected void clearForm() {
+    }
+
+    /** Đọc và kiểm tra biểu mẫu. */
+    protected T readForm() throws ValidationException {
+        throw new UnsupportedOperationException();
+    }
+
+    protected void insert(T item) throws SQLException {
+        throw new UnsupportedOperationException();
+    }
+
+    /** @return false nếu bản ghi không còn tồn tại */
+    protected boolean update(T item) throws SQLException {
+        throw new UnsupportedOperationException();
+    }
+
+    /** @return false nếu bản ghi không còn tồn tại */
+    protected boolean delete(T item) throws SQLException {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Câu hỏi trong hộp xác nhận xóa. */
+    protected String deleteMessage(T item) {
+        return "Xóa " + item + "?\nKhông thể hoàn tác.";
+    }
+
+    /** Người dùng hiện tại có được thêm và sửa không. */
+    protected boolean canEdit() {
+        return true;
+    }
+
+    /** Người dùng hiện tại có được xóa không. */
+    protected boolean canDelete() {
+        return true;
+    }
+
+    // ----- Phần dùng chung -----
+
+    protected final void initUi() {
+        setLayout(new BorderLayout(0, 12));
+        setBorder(BorderFactory.createEmptyBorder(14, 16, 10, 16));
+
+        JPanel top = new JPanel(new BorderLayout(0, 10));
+        top.add(UiUtil.title(title), BorderLayout.NORTH);
+        JComponent form = createForm();
+        JPanel toolbar = new JPanel(new BorderLayout());
+        if (form != null) {
+            JPanel card = new JPanel(new BorderLayout());
+            card.setBackground(Color.WHITE);
+            card.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(UiUtil.BORDER), BorderFactory.createEmptyBorder(8, 10, 10, 10)));
+            card.add(form);
+            top.add(card, BorderLayout.CENTER);
+            toolbar.add(createButtons(), BorderLayout.WEST);
+        }
+        toolbar.add(createSearchBar(), form != null ? BorderLayout.EAST : BorderLayout.WEST);
+        top.add(toolbar, BorderLayout.SOUTH);
+
+        UiUtil.setupTable(table);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                onSelectionChanged();
+            }
+        });
+        lblCount.setForeground(UiUtil.MUTED);
+
+        add(top, BorderLayout.NORTH);
+        add(new JScrollPane(table), BorderLayout.CENTER);
+        add(lblCount, BorderLayout.SOUTH);
+        if (form != null) {
+            onSelectionChanged();
+        }
+    }
+
+    private JPanel createButtons() {
+        btnAdd = UiUtil.primaryButton("Thêm", "plus", 'T');
+        btnUpdate = UiUtil.button("Sửa", "pencil", 'S');
+        btnDelete = UiUtil.button("Xóa", "trash-2", 'X');
+        JButton btnClear = UiUtil.button("Làm mới", "refresh-cw", 'M');
+        btnAdd.addActionListener(e -> save(true));
+        btnUpdate.addActionListener(e -> save(false));
+        btnDelete.addActionListener(e -> deleteSelected());
+        btnClear.addActionListener(e -> resetForm());
+        btnAdd.setEnabled(canEdit());
+
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        panel.add(btnAdd);
+        panel.add(btnUpdate);
+        panel.add(btnDelete);
+        panel.add(btnClear);
+        return panel;
+    }
+
+    private JPanel createSearchBar() {
+        txtKeyword.putClientProperty("JTextField.placeholderText", "Từ khóa");
+        txtKeyword.putClientProperty("JTextField.showClearButton", true);
+        txtKeyword.setPreferredSize(new Dimension(txtKeyword.getPreferredSize().width, 32));
+        txtKeyword.addActionListener(e -> refreshData());
+        JButton btnSearch = UiUtil.button("Tìm", "search", (char) 0);
+        btnSearch.addActionListener(e -> refreshData());
+
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        panel.add(txtKeyword);
+        panel.add(btnSearch);
+        return panel;
+    }
+
+    @Override
+    public void refreshData() {
+        try {
+            rows.setItems(search(txtKeyword.getText()));
+            UiUtil.fitColumns(table);
+            int count = rows.getRowCount();
+            lblCount.setText(count == 0 ? "Không tìm thấy kết quả phù hợp" : "Hiển thị " + count + " dòng");
+        } catch (SQLException e) {
+            MessageUtil.dbError(this, e);
+        }
+    }
+
+    private T selectedItem() {
+        int row = table.getSelectedRow();
+        // Bảng có thể đang được sắp xếp nên phải đổi sang chỉ số thật
+        return row < 0 ? null : rows.items.get(table.convertRowIndexToModel(row));
+    }
+
+    private void onSelectionChanged() {
+        T item = selectedItem();
+        if (btnUpdate != null) {
+            btnUpdate.setEnabled(item != null && canEdit());
+            btnDelete.setEnabled(item != null && canDelete());
+        }
+        if (item != null) {
+            clearForm();
+            fillForm(item);
+        }
+    }
+
+    private void resetForm() {
+        table.clearSelection();
+        clearForm();
+    }
+
+    private void save(boolean isNew) {
+        try {
+            T item = readForm();
+            if (isNew) {
+                insert(item);
+            } else if (!update(item)) {
+                MessageUtil.warning(this, "Bản ghi này không còn trong cơ sở dữ liệu.");
+            }
+            resetForm();
+            refreshData();
+        } catch (ValidationException e) {
+            MessageUtil.validation(this, e);
+        } catch (SQLException e) {
+            MessageUtil.dbError(this, e);
+        }
+    }
+
+    private void deleteSelected() {
+        T item = selectedItem();
+        if (item == null || !MessageUtil.confirmDelete(this, deleteMessage(item))) {
+            return;
+        }
+        try {
+            if (!delete(item)) {
+                MessageUtil.warning(this, "Bản ghi này không còn trong cơ sở dữ liệu.");
+            }
+            resetForm();
+            refreshData();
+        } catch (SQLException e) {
+            MessageUtil.dbError(this, e);
+        }
+    }
+
+    /** Dữ liệu của JTable, giữ nguyên các đối tượng để lấy lại khi chọn dòng. */
+    private final class Rows extends AbstractTableModel {
+
+        private final String[] columns;
+        private List<T> items = List.of();
+
+        Rows(String[] columns) {
+            this.columns = columns;
+        }
+
+        void setItems(List<T> items) {
+            this.items = items;
+            fireTableDataChanged();
+        }
+
+        @Override
+        public int getRowCount() {
+            return items.size();
+        }
+
+        @Override
+        public int getColumnCount() {
+            return columns.length;
+        }
+
+        @Override
+        public String getColumnName(int column) {
+            return columns[column];
+        }
+
+        /** Nhờ kiểu dữ liệu này, bảng sắp xếp số theo giá trị và căn phải. */
+        @Override
+        public Class<?> getColumnClass(int column) {
+            for (int row = 0; row < items.size(); row++) {
+                Object value = getValueAt(row, column);
+                if (value != null) {
+                    return value.getClass();
+                }
+            }
+            return Object.class;
+        }
+
+        @Override
+        public Object getValueAt(int row, int column) {
+            return toRow(items.get(row))[column];
+        }
+    }
+}

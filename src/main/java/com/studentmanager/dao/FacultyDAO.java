@@ -9,69 +9,65 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Truy xuất bảng faculties. */
+/**
+ * Truy xuất bảng faculties. Đây là DAO MẪU đầy đủ thêm, sửa, xóa, tìm kiếm:
+ * các DAO khác làm theo lớp này.
+ */
 public class FacultyDAO {
 
-    public List<Faculty> findAll() throws SQLException {
-        return search("");
-    }
-
-    /** Tìm gần đúng theo mã hoặc tên khoa. */
+    /** Tìm gần đúng theo mã hoặc tên. Từ khóa rỗng thì trả về tất cả. */
     public List<Faculty> search(String keyword) throws SQLException {
-        String sql = "SELECT faculty_id, faculty_name FROM faculties "
-                + "WHERE faculty_id LIKE ? OR faculty_name LIKE ? ORDER BY faculty_id";
-        List<Faculty> list = new ArrayList<>();
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            String like = "%" + keyword + "%";
-            ps.setString(1, like);
-            ps.setString(2, like);
+        String sql = """
+                SELECT faculty_id, faculty_name, phone FROM faculties
+                WHERE faculty_id LIKE ? OR faculty_name LIKE ?
+                ORDER BY faculty_id""";
+        // try-with-resources tự đóng kết nối, câu lệnh và kết quả, kể cả khi có lỗi
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            String pattern = DaoUtil.contains(keyword);
+            ps.setNString(1, pattern);
+            ps.setNString(2, pattern);
             try (ResultSet rs = ps.executeQuery()) {
+                List<Faculty> list = new ArrayList<>();
                 while (rs.next()) {
-                    list.add(new Faculty(rs.getString("faculty_id"), rs.getString("faculty_name")));
+                    list.add(new Faculty(rs.getString("faculty_id"), rs.getString("faculty_name"), rs.getString("phone")));
                 }
-            }
-        }
-        return list;
-    }
-
-    public boolean existsById(String facultyId) throws SQLException {
-        String sql = "SELECT 1 FROM faculties WHERE faculty_id = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, facultyId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+                return list;
             }
         }
     }
 
-    public int insert(Faculty f) throws SQLException {
-        String sql = "INSERT INTO faculties (faculty_id, faculty_name) VALUES (?, ?)";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, f.getFacultyId());
-            ps.setString(2, f.getFacultyName());
-            return ps.executeUpdate();
+    /** Trùng mã hoặc tên thì SQL Server báo lỗi 2627, MessageUtil dịch sang tiếng Việt. */
+    public void insert(Faculty faculty) throws SQLException {
+        String sql = "INSERT INTO faculties (faculty_id, faculty_name, phone) VALUES (?, ?, ?)";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, faculty.facultyId());
+            ps.setNString(2, faculty.facultyName());
+            ps.setString(3, faculty.phone());
+            ps.executeUpdate();
         }
     }
 
-    public int update(Faculty f) throws SQLException {
-        String sql = "UPDATE faculties SET faculty_name = ? WHERE faculty_id = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, f.getFacultyName());
-            ps.setString(2, f.getFacultyId());
-            return ps.executeUpdate();
+    /** @return false nếu không còn khoa có mã này */
+    public boolean update(Faculty faculty) throws SQLException {
+        String sql = "UPDATE faculties SET faculty_name = ?, phone = ? WHERE faculty_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setNString(1, faculty.facultyName());
+            ps.setString(2, faculty.phone());
+            ps.setString(3, faculty.facultyId());
+            return ps.executeUpdate() > 0;
         }
     }
 
-    public int delete(String facultyId) throws SQLException {
+    /** @return false nếu không còn khoa có mã này */
+    public boolean delete(String facultyId) throws SQLException {
         String sql = "DELETE FROM faculties WHERE faculty_id = ?";
-        try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, facultyId);
-            return ps.executeUpdate();
+            return ps.executeUpdate() > 0;
         }
     }
 }

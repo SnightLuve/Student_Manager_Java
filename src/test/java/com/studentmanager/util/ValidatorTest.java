@@ -1,0 +1,51 @@
+package com.studentmanager.util;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import javax.swing.JTextField;
+import org.junit.jupiter.api.Test;
+
+class ValidatorTest {
+
+    private final Validator v = new Validator();
+
+    private static JTextField field(String text) {
+        return new JTextField(text);
+    }
+
+    @Test
+    void duLieuDungThiKhongBaoLoi() {
+        assertEquals("CNTT", v.code(field(" cntt "), "Mã", 10));
+        assertEquals("an@example.com", v.email(field("an@example.com"), "Email", true));
+        assertEquals("0912345678", v.phone(field("0912345678"), "SĐT", true));
+        assertEquals(LocalDate.of(2006, 3, 15), v.date(field("15/03/2006"), "Ngày sinh", true));
+        assertEquals(new BigDecimal("8.5"), v.score(field("8,5"), "Điểm"));
+        assertNull(v.score(field(""), "Điểm"));
+        assertDoesNotThrow(v::throwIfInvalid);
+    }
+
+    @Test
+    void gomMoiLoiVaoMotLanBao() {
+        v.text(field("  "), "Họ tên", true, 100);
+        v.code(field("mã có dấu"), "Mã", 20);
+        v.date(field("31/02/2006"), "Ngày sinh", true);
+        v.email(field("an.nguyen@"), "Email", false);
+        v.phone(field("09123"), "SĐT", false);
+        v.integer(field("0"), "Tín chỉ", 1, 10);
+        v.score(field("10,5"), "Điểm");
+        v.score(field("-1"), "Điểm");
+        ValidationException e = assertThrows(ValidationException.class, v::throwIfInvalid);
+        assertEquals(8, e.getErrors().size());
+    }
+
+    @Test
+    void quaDoDaiThiBaoLoi() {
+        v.text(field("a".repeat(11)), "Mã", true, 10);
+        assertThrows(ValidationException.class, v::throwIfInvalid);
+    }
+}

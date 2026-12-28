@@ -1,17 +1,11 @@
 target/
-*.class
-*.log
-
-# IDE
 .idea/
 *.iml
 .vscode/
-.settings/
 .classpath
 .project
+.settings/
 nbproject/private/
-build/
-dist/
-
-# Cấu hình DB riêng của từng máy (không commit mật khẩu)
+nbactions.xml
+# Chứa mật khẩu SQL Server của từng máy, không đưa lên GitHub
 /db.properties
