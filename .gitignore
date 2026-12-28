@@ -1,0 +1,17 @@
+target/
+*.class
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+nbproject/private/
+build/
+dist/
+
+# Cấu hình DB riêng của từng máy (không commit mật khẩu)
+/db.properties
