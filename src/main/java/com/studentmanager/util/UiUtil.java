@@ -11,8 +11,10 @@ import java.awt.Image;
 import java.awt.Insets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Predicate;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -114,6 +116,17 @@ public final class UiUtil {
             panel.add(field, c);
         }
         return panel;
+    }
+
+    /** Chọn mục đầu tiên thỏa điều kiện, không có thì bỏ chọn. */
+    public static <E> void selectItem(JComboBox<E> comboBox, Predicate<E> condition) {
+        for (int i = 0; i < comboBox.getItemCount(); i++) {
+            if (condition.test(comboBox.getItemAt(i))) {
+                comboBox.setSelectedIndex(i);
+                return;
+            }
+        }
+        comboBox.setSelectedIndex(-1);
     }
 
     public static void setupTable(JTable table) {

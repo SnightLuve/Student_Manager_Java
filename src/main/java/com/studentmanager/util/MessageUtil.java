@@ -58,6 +58,19 @@ public final class MessageUtil {
         };
     }
 
+    /** Tên ràng buộc trong thông báo của SQL Server cho biết ô nào bị trùng. */
+    private static String duplicateMessage(String detail) {
+        if (detail.contains("UX_students_email")) {
+            return "Email này đã được sinh viên khác sử dụng.";
+        }
+        if (detail.contains("'UQ_")) {
+            return "Tên này đã tồn tại.";
+        }
+        // Khóa của bảng điểm gồm nhiều cột nên không gọi là "mã"
+        return detail.contains("'PK_") && !detail.contains("PK_scores")
+                ? "Mã này đã tồn tại." : "Dữ liệu này đã tồn tại.";
+    }
+
     /** Đổi mã lỗi của SQL Server thành câu người dùng hiểu được. */
     static String translate(SQLException e) {
         if (e instanceof DBConnection.ConfigException) {
@@ -66,7 +79,7 @@ public final class MessageUtil {
         String detail = String.valueOf(e.getMessage());
         switch (e.getErrorCode()) {
             case 2627, 2601:
-                return "Dữ liệu bị trùng: mã, tên hoặc email này đã tồn tại.";
+                return duplicateMessage(detail);
             case 547:
                 return detail.contains("REFERENCE constraint")
                         ? "Không xóa được vì đang có dữ liệu khác sử dụng mục này."

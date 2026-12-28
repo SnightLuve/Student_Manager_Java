@@ -119,9 +119,9 @@ public final class Validator {
     }
 
     /** Lỗi riêng của từng màn hình, ví dụ ngày kết thúc phải sau ngày bắt đầu. */
-    public void require(boolean condition, String message) {
+    public void require(boolean condition, JComponent field, String message) {
         if (!condition) {
-            errors.add(message);
+            fail(field, message);
         }
     }
 

@@ -111,13 +111,7 @@ public class ClassRoomPanel extends CrudPanel<ClassRoom> {
 
     /** Chọn khoa theo mã. Mã null hoặc không còn tồn tại thì để trống. */
     private void selectFaculty(String facultyId) {
-        cboFaculty.setSelectedIndex(-1);
-        for (int i = 0; i < cboFaculty.getItemCount(); i++) {
-            if (cboFaculty.getItemAt(i).facultyId().equals(facultyId)) {
-                cboFaculty.setSelectedIndex(i);
-                return;
-            }
-        }
+        UiUtil.selectItem(cboFaculty, f -> f.facultyId().equals(facultyId));
     }
 
     @Override

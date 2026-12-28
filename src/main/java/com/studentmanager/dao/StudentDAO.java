@@ -64,7 +64,67 @@ public class StudentDAO {
                 StudentStatus.valueOf(rs.getString("status")), rs.getString("class_id"));
     }
 
-    // TODO(Huy) 3.1: insert, update, delete - làm theo FacultyDAO
+    /** Ảnh để trống, được lưu riêng ở chức năng 3.3. */
+    public void insert(Student student) throws SQLException {
+        String sql = """
+                INSERT INTO students (full_name, gender, date_of_birth, email, phone, address, status, class_id, student_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            setParameters(ps, student);
+            ps.executeUpdate();
+        }
+    }
+
+    /** @return false nếu không còn sinh viên có mã này */
+    public boolean update(Student student) throws SQLException {
+        String sql = """
+                UPDATE students SET full_name = ?, gender = ?, date_of_birth = ?, email = ?, phone = ?,
+                       address = ?, status = ?, class_id = ?
+                WHERE student_id = ?""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            setParameters(ps, student);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /** insert và update dùng cùng thứ tự tham số, mã sinh viên ở cuối. */
+    private void setParameters(PreparedStatement ps, Student s) throws SQLException {
+        ps.setNString(1, s.fullName());
+        ps.setNString(2, s.gender());
+        ps.setObject(3, s.dateOfBirth());
+        ps.setString(4, s.email());
+        ps.setString(5, s.phone());
+        ps.setNString(6, s.address());
+        ps.setString(7, s.status().name());
+        ps.setString(8, s.classId());
+        ps.setString(9, s.studentId());
+    }
+
+    /** Điểm của sinh viên bị xóa theo (ON DELETE CASCADE). */
+    public boolean delete(String studentId) throws SQLException {
+        String sql = "DELETE FROM students WHERE student_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, studentId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /** Số dòng điểm sẽ mất nếu xóa sinh viên này. */
+    public int countScores(String studentId) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM scores WHERE student_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
+
     // TODO(Huy) 3.2: thêm điều kiện lọc theo khoa, lớp, trạng thái
     // TODO(Huy) 3.3: findPhoto(studentId), updatePhoto(studentId, byte[])
 }

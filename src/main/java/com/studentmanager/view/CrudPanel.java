@@ -92,8 +92,8 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         throw new UnsupportedOperationException();
     }
 
-    /** Câu hỏi trong hộp xác nhận xóa. */
-    protected String deleteMessage(T item) {
+    /** Câu hỏi trong hộp xác nhận xóa. Có thể đọc CSDL để báo dữ liệu nào sẽ mất theo. */
+    protected String deleteMessage(T item) throws SQLException {
         return "Xóa " + item + "?\nKhông thể hoàn tác.";
     }
 
@@ -232,7 +232,7 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
             return "Tài khoản này chỉ được xem.";
         }
         return item == null
-                ? "Nhập thông tin rồi bấm Thêm, hoặc chọn một dòng để sửa, xóa."
+                ? "Nhập thông tin rồi bấm Thêm, hoặc chọn một dòng để " + (canDelete() ? "sửa, xóa." : "sửa.")
                 : "Đang chọn " + item + ". Muốn thêm mới, bấm Làm mới.";
     }
 
@@ -260,10 +260,13 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
 
     private void deleteSelected() {
         T item = selectedItem();
-        if (item == null || !MessageUtil.confirmDelete(this, deleteMessage(item))) {
+        if (item == null) {
             return;
         }
         try {
+            if (!MessageUtil.confirmDelete(this, deleteMessage(item))) {
+                return;
+            }
             if (!delete(item)) {
                 MessageUtil.warning(this, "Bản ghi này không còn trong cơ sở dữ liệu.");
             }

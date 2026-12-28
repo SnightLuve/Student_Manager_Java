@@ -17,7 +17,10 @@ class MessageUtilTest {
 
     @Test
     void dichLoiSangTiengViet() {
-        assertTrue(MessageUtil.translate(new SQLException("x", "23000", 2627)).contains("bị trùng"));
+        assertTrue(MessageUtil.translate(new SQLException("x", "23000", 2627)).contains("đã tồn tại"));
+        assertTrue(MessageUtil.translate(new SQLException("index 'UX_students_email'", "23000", 2601)).startsWith("Email"));
+        assertTrue(MessageUtil.translate(new SQLException("constraint 'PK_students'", "23000", 2627)).startsWith("Mã"));
+        assertTrue(MessageUtil.translate(new SQLException("constraint 'UQ_faculties_name'", "23000", 2627)).startsWith("Tên"));
         assertTrue(MessageUtil.translate(new SQLException("x", "08S01", 0)).contains("Không kết nối được"));
     }
 }
