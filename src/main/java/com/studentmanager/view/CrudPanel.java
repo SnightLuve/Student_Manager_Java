@@ -10,6 +10,7 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.stream.IntStream;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -277,6 +278,12 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         int row = table.getSelectedRow();
         // Bảng có thể đang được sắp xếp nên phải đổi sang chỉ số thật
         return row < 0 ? null : rows.items.get(table.convertRowIndexToModel(row));
+    }
+
+    /** Các dòng đang hiện trong bảng, đúng thứ tự người dùng đang sắp xếp. */
+    protected final List<T> visibleItems() {
+        return IntStream.range(0, table.getRowCount())
+                .mapToObj(row -> rows.items.get(table.convertRowIndexToModel(row))).toList();
     }
 
     private void onSelectionChanged() {

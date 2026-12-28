@@ -7,12 +7,16 @@ import com.studentmanager.model.ClassRoom;
 import com.studentmanager.model.Faculty;
 import com.studentmanager.model.Student;
 import com.studentmanager.model.StudentStatus;
+import com.studentmanager.util.FileDialogs;
 import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.Session;
+import com.studentmanager.util.StudentExcel;
 import com.studentmanager.util.UiUtil;
 import com.studentmanager.util.ValidationException;
 import com.studentmanager.util.Validator;
 import java.awt.BorderLayout;
+import java.io.File;
+import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,8 +29,6 @@ import javax.swing.SwingUtilities;
 
 /**
  * Quản lý sinh viên. Mọi tài khoản được thêm và sửa, chỉ quản trị được xóa.
- *
- * <p>TODO(Huy) 3.5: xuất Excel.
  */
 public class StudentPanel extends CrudPanel<Student> {
 
@@ -74,18 +76,39 @@ public class StudentPanel extends CrudPanel<Student> {
         return List.of(cboFilterFaculty, cboFilterClass, cboFilterStatus);
     }
 
-    /** Nhập từ Excel thêm nhiều sinh viên một lúc nên chỉ dành cho quản trị. */
+    /** Ai cũng được xuất. Nhập từ Excel thêm nhiều sinh viên một lúc nên chỉ dành cho quản trị. */
     @Override
     protected List<JButton> createToolButtons() {
+        JButton btnExport = UiUtil.button("Xuất Excel", null, 'E');
+        btnExport.addActionListener(e -> exportExcel());
         if (!Session.isAdmin()) {
-            return List.of();
+            return List.of(btnExport);
         }
         JButton btnImport = UiUtil.button("Nhập Excel", null, 'N');
         btnImport.addActionListener(e -> {
             new ImportStudentsDialog(SwingUtilities.getWindowAncestor(this)).setVisible(true);
             refreshData();
         });
-        return List.of(btnImport);
+        return List.of(btnImport, btnExport);
+    }
+
+    /** Xuất đúng những dòng đang hiện trong bảng, tức là sau khi tìm, lọc và sắp xếp. */
+    private void exportExcel() {
+        List<Student> students = visibleItems();
+        if (students.isEmpty()) {
+            MessageUtil.warning(this, "Bảng đang trống, không có sinh viên nào để xuất.");
+            return;
+        }
+        File file = FileDialogs.saveExcel(this, "Xuất danh sách sinh viên", "danh-sach-sinh-vien.xlsx");
+        if (file == null) {
+            return;
+        }
+        try {
+            StudentExcel.write(file, students);
+            MessageUtil.info(this, "Đã xuất " + students.size() + " sinh viên ra file:\n" + file);
+        } catch (IOException e) {
+            MessageUtil.fileError(this, e);
+        }
     }
 
     @Override

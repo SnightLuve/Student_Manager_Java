@@ -1,6 +1,7 @@
 package com.studentmanager.util;
 
 import java.awt.Component;
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -24,6 +25,12 @@ public final class MessageUtil {
 
     public static void error(Component parent, String message) {
         JOptionPane.showMessageDialog(parent, message, "Lỗi", JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** Lỗi khi ghi file. Trên Windows, lỗi hay gặp nhất là file đang mở trong Excel. */
+    public static void fileError(Component parent, IOException e) {
+        LOGGER.log(Level.WARNING, "Không ghi được file", e);
+        error(parent, "Không lưu được file. Nếu file đang mở trong chương trình khác, hãy đóng lại rồi thử lại.");
     }
 
     public static void validation(Component parent, ValidationException e) {

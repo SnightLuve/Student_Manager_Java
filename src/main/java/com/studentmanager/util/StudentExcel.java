@@ -30,10 +30,11 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-/** Đọc danh sách sinh viên từ file Excel và tạo file mẫu. */
+/** Nhập và xuất danh sách sinh viên bằng file Excel. File xuất ra có cùng các cột với file để nhập. */
 public final class StudentExcel {
 
     private static final String ID = "Mã SV";
@@ -53,6 +54,7 @@ public final class StudentExcel {
 
     private static final List<String> GENDERS = List.of("Nam", "Nữ", "Khác");
     private static final int TEMPLATE_ROWS = 1000;
+    private static final int MAX_WIDTH = 60;
     private static final int COLUMN_WIDTH = 20 * 256;   // POI tính bằng 1/256 độ rộng một ký tự
 
     private StudentExcel() {
@@ -230,6 +232,52 @@ public final class StudentExcel {
         return List.of(StudentStatus.values()).stream().map(StudentStatus::toString).toArray(String[]::new);
     }
 
+    // ----- Xuất danh sách -----
+
+    /** Ghi danh sách ra file .xlsx, giữ nguyên thứ tự. */
+    public static void write(File file, List<Student> students) throws IOException {
+        try (Workbook workbook = new XSSFWorkbook()) {
+            Sheet sheet = workbook.createSheet("Sinh viên");
+            CellStyle headerStyle = headerStyle(workbook);
+            CellStyle dateStyle = workbook.createCellStyle();
+            dateStyle.setDataFormat(workbook.createDataFormat().getFormat("dd/mm/yyyy"));
+
+            int[] widths = COLUMNS.stream().mapToInt(String::length).toArray();
+            Row header = sheet.createRow(0);
+            for (int i = 0; i < COLUMNS.size(); i++) {
+                addCell(header, i, COLUMNS.get(i), headerStyle);
+            }
+            for (Student s : students) {
+                Row row = sheet.createRow(sheet.getLastRowNum() + 1);
+                // Đúng thứ tự của COLUMNS
+                Object[] values = {s.studentId(), s.fullName(), s.dateOfBirth(), s.gender(), s.classId(),
+                        s.email(), s.phone(), s.address(), s.status()};
+                for (int i = 0; i < values.length; i++) {
+                    if (values[i] instanceof LocalDate date) {   // ngày thật của Excel, để lọc và sắp xếp được
+                        Cell cell = row.createCell(i);
+                        cell.setCellValue(date);
+                        cell.setCellStyle(dateStyle);
+                    } else if (values[i] != null) {
+                        addCell(row, i, values[i].toString(), null);
+                    }
+                    widths[i] = Math.max(widths[i], String.valueOf(values[i]).length());
+                }
+            }
+            for (int i = 0; i < widths.length; i++) {
+                sheet.setColumnWidth(i, (Math.min(widths[i], MAX_WIDTH) + 4) * 256);
+            }
+            sheet.createFreezePane(0, 1);
+            sheet.setAutoFilter(new CellRangeAddress(0, students.size(), 0, COLUMNS.size() - 1));
+            save(workbook, file);
+        }
+    }
+
+    private static void save(Workbook workbook, File file) throws IOException {
+        try (OutputStream out = new FileOutputStream(file)) {
+            workbook.write(out);
+        }
+    }
+
     // ----- File mẫu -----
 
     /** Tạo file mẫu: trang đầu để nhập, trang sau giải thích các cột và liệt kê mã lớp. */
@@ -256,9 +304,7 @@ public final class StudentExcel {
             if (!classes.isEmpty()) {
                 addChoices(data, CLASS, helper.createFormulaListConstraint("'Hướng dẫn'!$D$2:$D$" + (classes.size() + 1)));
             }
-            try (OutputStream out = new FileOutputStream(file)) {
-                workbook.write(out);
-            }
+            save(workbook, file);
         }
     }
 

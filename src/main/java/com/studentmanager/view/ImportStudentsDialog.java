@@ -114,7 +114,7 @@ class ImportStudentsDialog extends JDialog {
             StudentExcel.writeTemplate(file, classRoomDAO.search(""));
             MessageUtil.info(this, "Đã lưu file mẫu:\n" + file);
         } catch (IOException e) {
-            MessageUtil.error(this, "Không lưu được file. Nếu file đang mở trong Excel, hãy đóng lại rồi thử lại.");
+            MessageUtil.fileError(this, e);
         } catch (SQLException e) {
             MessageUtil.dbError(this, e);
         }

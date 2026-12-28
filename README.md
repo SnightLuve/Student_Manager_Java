@@ -271,7 +271,7 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 | 3.2 | Tìm kiếm nhiều điều kiện | Bắt buộc | Huy | ✅ |
 | 3.3 | Ảnh sinh viên | Mở rộng | Huy | ✅ |
 | 3.4 | Nhập từ Excel | Mở rộng | Huy | ✅ |
-| 3.5 | Xuất Excel | Mở rộng | Huy | 🔲 |
+| 3.5 | Xuất Excel | Mở rộng | Huy | ✅ |
 | 4.1 | Quản lý môn học | Bắt buộc | Sơn | 🟡 |
 | 4.2 | Quản lý học kỳ | Bắt buộc | Sơn | 🟡 |
 | 5.1 | Nhập, sửa, xóa điểm | Bắt buộc | Sơn | 🟡 |
