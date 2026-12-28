@@ -267,7 +267,7 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 | 2.2 | Quản lý lớp | Bắt buộc | Huy | ✅ |
 | 2.3 | Xem sinh viên theo lớp | Bắt buộc | Huy | ✅ |
 | 3.1 | Thêm, sửa, xóa sinh viên | Bắt buộc | Huy | ✅ |
-| 3.2 | Tìm kiếm nhiều điều kiện | Bắt buộc | Huy | 🟡 |
+| 3.2 | Tìm kiếm nhiều điều kiện | Bắt buộc | Huy | ✅ |
 | 3.3 | Ảnh sinh viên | Mở rộng | Huy | 🔲 |
 | 3.4 | Nhập từ Excel | Mở rộng | Huy | 🔲 |
 | 3.5 | Xuất Excel | Mở rộng | Huy | 🔲 |
@@ -326,6 +326,7 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 1. Viết `insert / update / delete` trong `SubjectDAO`, làm theo `FacultyDAO`.
 2. Trong `SubjectPanel`, thêm các ô nhập và ghi đè `createForm / fillForm / clearForm / readForm / insert / update / delete`, làm theo `FacultyPanel`. Nút lệnh, bảng, xác nhận xóa và báo lỗi đã có sẵn trong `CrudPanel`.
 3. Giới hạn quyền bằng `canEdit()` và `canDelete()`.
+4. Cần ô lọc (ví dụ màn hình Điểm) thì ghi đè `loadLists()` và `createFilters()`, làm theo `StudentPanel`.
 
 ---
 

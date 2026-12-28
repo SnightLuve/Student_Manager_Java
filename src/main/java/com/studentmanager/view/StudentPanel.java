@@ -1,11 +1,12 @@
 package com.studentmanager.view;
 
 import com.studentmanager.dao.ClassRoomDAO;
+import com.studentmanager.dao.FacultyDAO;
 import com.studentmanager.dao.StudentDAO;
 import com.studentmanager.model.ClassRoom;
+import com.studentmanager.model.Faculty;
 import com.studentmanager.model.Student;
 import com.studentmanager.model.StudentStatus;
-import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.Session;
 import com.studentmanager.util.UiUtil;
 import com.studentmanager.util.ValidationException;
@@ -22,7 +23,6 @@ import javax.swing.JTextField;
 /**
  * Quản lý sinh viên. Mọi tài khoản được thêm và sửa, chỉ quản trị được xóa.
  *
- * <p>TODO(Huy) 3.2: lọc theo khoa, lớp, trạng thái.
  * <p>TODO(Huy) 3.3, 3.4, 3.5: ảnh, nhập Excel, xuất Excel.
  */
 public class StudentPanel extends CrudPanel<Student> {
@@ -32,6 +32,7 @@ public class StudentPanel extends CrudPanel<Student> {
 
     private final transient StudentDAO studentDAO = new StudentDAO();
     private final transient ClassRoomDAO classRoomDAO = new ClassRoomDAO();
+    private final transient FacultyDAO facultyDAO = new FacultyDAO();
 
     private final JTextField txtId = new JTextField();
     private final JTextField txtName = new JTextField();
@@ -43,6 +44,11 @@ public class StudentPanel extends CrudPanel<Student> {
     private final JComboBox<StudentStatus> cboStatus = new JComboBox<>(StudentStatus.values());
     private final JComboBox<ClassRoom> cboClass = new JComboBox<>();
 
+    private final JComboBox<Faculty> cboFilterFaculty = UiUtil.filterCombo("Tất cả khoa");
+    private final JComboBox<ClassRoom> cboFilterClass = UiUtil.filterCombo("Tất cả lớp");
+    private final JComboBox<StudentStatus> cboFilterStatus =
+            UiUtil.filterCombo("Tất cả trạng thái", StudentStatus.values());
+
     public StudentPanel() {
         super("Quản lý sinh viên",
                 "Mã SV", "Họ và tên", "Ngày sinh", "Giới tính", "Lớp", "Email", "Số điện thoại", "Trạng thái");
@@ -50,25 +56,31 @@ public class StudentPanel extends CrudPanel<Student> {
         clearForm();
     }
 
-    /** Nạp lại cả danh sách lớp, vì có thể vừa thêm lớp mới ở màn hình Lớp. */
+    /** Danh sách khoa, lớp được nạp lại vì có thể vừa thêm mới ở màn hình khác. */
     @Override
-    public void refreshData() {
-        try {
-            List<ClassRoom> classes = classRoomDAO.search("");
-            ClassRoom selected = (ClassRoom) cboClass.getSelectedItem();
-            cboClass.removeAllItems();
-            classes.forEach(cboClass::addItem);
-            selectClass(selected == null ? null : selected.classId());
-        } catch (SQLException e) {
-            MessageUtil.dbError(this, e);
-            return;
-        }
-        super.refreshData();
+    protected void loadLists() throws SQLException {
+        List<ClassRoom> classes = classRoomDAO.search("");
+        UiUtil.setItems(cboClass, classes, ClassRoom::classId);
+        UiUtil.setItems(cboFilterFaculty, facultyDAO.search(""), Faculty::facultyId);
+        // Đã chọn khoa thì ô lọc lớp chỉ còn các lớp của khoa đó
+        Faculty faculty = (Faculty) cboFilterFaculty.getSelectedItem();
+        UiUtil.setItems(cboFilterClass, classes.stream()
+                .filter(c -> faculty == null || c.facultyId().equals(faculty.facultyId())).toList(), ClassRoom::classId);
+    }
+
+    @Override
+    protected List<JComboBox<?>> createFilters() {
+        return List.of(cboFilterFaculty, cboFilterClass, cboFilterStatus);
     }
 
     @Override
     protected List<Student> search(String keyword) throws SQLException {
-        return studentDAO.search(keyword);
+        Faculty faculty = (Faculty) cboFilterFaculty.getSelectedItem();
+        ClassRoom classRoom = (ClassRoom) cboFilterClass.getSelectedItem();
+        return studentDAO.search(keyword,
+                faculty == null ? null : faculty.facultyId(),
+                classRoom == null ? null : classRoom.classId(),
+                (StudentStatus) cboFilterStatus.getSelectedItem());
     }
 
     @Override

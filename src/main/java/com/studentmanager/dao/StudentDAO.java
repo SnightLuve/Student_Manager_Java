@@ -14,12 +14,22 @@ import java.util.List;
 /** Truy xuất bảng students. */
 public class StudentDAO {
 
-    public List<Student> search(String keyword) throws SQLException {
+    /**
+     * Tìm sinh viên thỏa đồng thời từ khóa và các điều kiện lọc.
+     * Điều kiện nào là null thì COALESCE trả về chính cột đó, nên luôn đúng và không lọc gì.
+     */
+    public List<Student> search(String keyword, String facultyId, String classId, StudentStatus status)
+            throws SQLException {
         String sql = """
-                SELECT student_id, full_name, gender, date_of_birth, email, phone, address, status, class_id
-                FROM students
-                WHERE student_id LIKE ? OR full_name LIKE ? OR email LIKE ? OR phone LIKE ?
-                ORDER BY student_id""";
+                SELECT s.student_id, s.full_name, s.gender, s.date_of_birth, s.email, s.phone, s.address,
+                       s.status, s.class_id
+                FROM students s
+                JOIN classes c ON c.class_id = s.class_id
+                WHERE (s.student_id LIKE ? OR s.full_name LIKE ? OR s.email LIKE ? OR s.phone LIKE ?)
+                  AND c.faculty_id = COALESCE(?, c.faculty_id)
+                  AND s.class_id = COALESCE(?, s.class_id)
+                  AND s.status = COALESCE(?, s.status)
+                ORDER BY s.student_id""";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             String pattern = DaoUtil.contains(keyword);
@@ -27,6 +37,9 @@ public class StudentDAO {
             ps.setNString(2, pattern);
             ps.setNString(3, pattern);
             ps.setNString(4, pattern);
+            ps.setString(5, facultyId);
+            ps.setString(6, classId);
+            ps.setString(7, status == null ? null : status.name());
             try (ResultSet rs = ps.executeQuery()) {
                 List<Student> list = new ArrayList<>();
                 while (rs.next()) {
@@ -125,6 +138,5 @@ public class StudentDAO {
         }
     }
 
-    // TODO(Huy) 3.2: thêm điều kiện lọc theo khoa, lớp, trạng thái
     // TODO(Huy) 3.3: findPhoto(studentId), updatePhoto(studentId, byte[])
 }

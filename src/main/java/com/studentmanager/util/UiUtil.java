@@ -3,6 +3,7 @@ package com.studentmanager.util;
 import com.formdev.flatlaf.FlatLightLaf;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -11,12 +12,15 @@ import java.awt.Image;
 import java.awt.Insets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
@@ -66,8 +70,9 @@ public final class UiUtil {
                 .toList();
     }
 
+    /** @param iconName null nếu nút chỉ có chữ */
     public static JButton button(String text, String iconName, char mnemonic) {
-        JButton button = new JButton(text, icon(iconName, 16));
+        JButton button = new JButton(text, iconName == null ? null : icon(iconName, 16));
         button.setMargin(new Insets(6, 12, 6, 12));
         if (mnemonic != 0) {
             button.setMnemonic(mnemonic);
@@ -127,6 +132,48 @@ public final class UiUtil {
             }
         }
         comboBox.setSelectedIndex(-1);
+    }
+
+    /** Ô lọc: dòng đầu là null, nghĩa là không lọc và hiện chữ allText, ví dụ "Tất cả khoa". */
+    @SafeVarargs
+    public static <E> JComboBox<E> filterCombo(String allText, E... items) {
+        JComboBox<E> comboBox = new JComboBox<>() {
+            /** Swing trả về -1 khi mục đang chọn là null, làm phím mũi tên không qua được dòng đầu. */
+            @Override
+            public int getSelectedIndex() {
+                return getSelectedItem() == null && getItemCount() > 0 ? 0 : super.getSelectedIndex();
+            }
+        };
+        comboBox.addItem(null);
+        for (E item : items) {
+            comboBox.addItem(item);
+        }
+        comboBox.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean selected, boolean focused) {
+                return super.getListCellRendererComponent(list, value == null ? allText : value, index, selected, focused);
+            }
+        });
+        comboBox.setPreferredSize(new Dimension(210, 32));
+        return comboBox;
+    }
+
+    /**
+     * Thay danh sách của JComboBox, giữ nguyên mục đang chọn nếu mục đó vẫn còn.
+     *
+     * @param id lấy mã của một mục, vì tên có thể vừa được sửa ở màn hình khác
+     */
+    public static <E> void setItems(JComboBox<E> comboBox, List<E> items, Function<E, String> id) {
+        E selected = comboBox.getItemAt(comboBox.getSelectedIndex());
+        String selectedId = selected == null ? null : id.apply(selected);
+        boolean isFilter = comboBox.getItemCount() > 0 && comboBox.getItemAt(0) == null;
+        comboBox.removeAllItems();
+        if (isFilter) {
+            comboBox.addItem(null);
+        }
+        items.forEach(comboBox::addItem);
+        selectItem(comboBox, item -> item != null && id.apply(item).equals(selectedId));
     }
 
     public static void setupTable(JTable table) {

@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -43,6 +44,9 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
     private JButton btnUpdate;
     private JButton btnDelete;
     private transient List<JButton> rowButtons = List.of();
+    private transient List<JComboBox<?>> filters = List.of();
+    private final JButton btnClearFilters = UiUtil.button("Bỏ lọc", null, (char) 0);
+    private boolean refreshing;
 
     protected CrudPanel(String title, String... columns) {
         this.title = title;
@@ -57,6 +61,17 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
 
     /** Giá trị các cột của một dòng, đúng thứ tự tên cột. */
     protected abstract Object[] toRow(T item);
+
+    // ----- Danh sách chọn: ghi đè khi màn hình có JComboBox lấy dữ liệu từ CSDL hoặc có ô lọc -----
+
+    /** Nạp lại các JComboBox lấy dữ liệu từ CSDL, chạy trước mỗi lần tải bảng. */
+    protected void loadLists() throws SQLException {
+    }
+
+    /** Các ô lọc tạo bằng {@link UiUtil#filterCombo}. Đổi lựa chọn là bảng tự tải lại. */
+    protected List<JComboBox<?>> createFilters() {
+        return List.of();
+    }
 
     // ----- Biểu mẫu: ghi đè khi màn hình có thêm, sửa, xóa -----
 
@@ -135,6 +150,10 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
             toolbar.add(createButtons(), BorderLayout.WEST);
         }
         toolbar.add(createSearchBar(), form != null ? BorderLayout.EAST : BorderLayout.WEST);
+        filters = createFilters();
+        if (!filters.isEmpty()) {
+            toolbar.add(createFilterBar(), BorderLayout.SOUTH);
+        }
         top.add(toolbar, BorderLayout.SOUTH);
 
         UiUtil.setupTable(table);
@@ -188,19 +207,52 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         return panel;
     }
 
+    private JPanel createFilterBar() {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+        for (JComboBox<?> filter : filters) {
+            filter.addActionListener(e -> refreshData());
+            panel.add(filter);
+        }
+        btnClearFilters.addActionListener(e -> clearFilters());
+        panel.add(btnClearFilters);
+        return panel;
+    }
+
+    private void clearFilters() {
+        refreshing = true;   // chỉ tải lại một lần sau khi đã bỏ hết các ô lọc
+        txtKeyword.setText("");
+        filters.forEach(filter -> filter.setSelectedItem(null));
+        refreshing = false;
+        refreshData();
+    }
+
+    private boolean isFiltering() {
+        return !txtKeyword.getText().isBlank() || filters.stream().anyMatch(f -> f.getSelectedItem() != null);
+    }
+
     @Override
     public void refreshData() {
+        if (refreshing) {
+            return;   // các JComboBox tự phát sự kiện khi đang được nạp lại
+        }
         boolean editing = selectedItem() != null;
+        refreshing = true;
         try {
+            loadLists();
             rows.setItems(search(txtKeyword.getText()));
             if (editing) {
                 clearForm();   // tải lại làm mất dòng đang chọn, nên bỏ luôn dữ liệu cũ trên biểu mẫu
             }
             UiUtil.fitColumns(table);
             int count = rows.getRowCount();
-            lblCount.setText(count == 0 ? "Không tìm thấy kết quả phù hợp" : "Hiển thị " + count + " dòng");
+            lblCount.setText(count == 0 ? "Không tìm thấy kết quả phù hợp" : "Hiển thị " + count + " dòng"
+                    + (isFiltering() ? " (đang lọc)" : ""));
+            btnClearFilters.setEnabled(isFiltering());
         } catch (SQLException e) {
             MessageUtil.dbError(this, e);
+        } finally {
+            refreshing = false;
         }
     }
 

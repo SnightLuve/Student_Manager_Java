@@ -41,20 +41,10 @@ public class ClassRoomPanel extends CrudPanel<ClassRoom> {
         initUi();
     }
 
-    /** Nạp lại cả danh sách khoa, vì có thể vừa thêm khoa mới ở màn hình Khoa. */
+    /** Danh sách khoa được nạp lại vì có thể vừa thêm khoa mới ở màn hình Khoa. */
     @Override
-    public void refreshData() {
-        try {
-            List<Faculty> faculties = facultyDAO.search("");
-            Faculty selected = (Faculty) cboFaculty.getSelectedItem();
-            cboFaculty.removeAllItems();
-            faculties.forEach(cboFaculty::addItem);
-            selectFaculty(selected == null ? null : selected.facultyId());
-        } catch (SQLException e) {
-            MessageUtil.dbError(this, e);
-            return;
-        }
-        super.refreshData();
+    protected void loadLists() throws SQLException {
+        UiUtil.setItems(cboFaculty, facultyDAO.search(""), Faculty::facultyId);
     }
 
     @Override
