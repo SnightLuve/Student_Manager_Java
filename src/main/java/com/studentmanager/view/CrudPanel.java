@@ -37,10 +37,12 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
     private final JTable table;
     private final JTextField txtKeyword = new JTextField(22);
     private final JLabel lblCount = new JLabel(" ");
+    private final JLabel lblHint = new JLabel(" ");
 
     private JButton btnAdd;
     private JButton btnUpdate;
     private JButton btnDelete;
+    private transient List<JButton> rowButtons = List.of();
 
     protected CrudPanel(String title, String... columns) {
         this.title = title;
@@ -95,6 +97,11 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         return "Xóa " + item + "?\nKhông thể hoàn tác.";
     }
 
+    /** Nút riêng của màn hình, đặt sau các nút chung. Chỉ bật khi đang chọn một dòng. */
+    protected List<JButton> createRowButtons() {
+        return List.of();
+    }
+
     /** Người dùng hiện tại có được thêm và sửa không. */
     protected boolean canEdit() {
         return true;
@@ -121,6 +128,9 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
             card.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(UiUtil.BORDER), BorderFactory.createEmptyBorder(8, 10, 10, 10)));
             card.add(form);
+            lblHint.setForeground(UiUtil.MUTED);
+            lblHint.setBorder(BorderFactory.createEmptyBorder(4, 6, 0, 0));
+            card.add(lblHint, BorderLayout.SOUTH);
             top.add(card, BorderLayout.CENTER);
             toolbar.add(createButtons(), BorderLayout.WEST);
         }
@@ -153,13 +163,14 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         btnUpdate.addActionListener(e -> save(false));
         btnDelete.addActionListener(e -> deleteSelected());
         btnClear.addActionListener(e -> resetForm());
-        btnAdd.setEnabled(canEdit());
 
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         panel.add(btnAdd);
         panel.add(btnUpdate);
         panel.add(btnDelete);
         panel.add(btnClear);
+        rowButtons = createRowButtons();
+        rowButtons.forEach(panel::add);
         return panel;
     }
 
@@ -179,8 +190,12 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
 
     @Override
     public void refreshData() {
+        boolean editing = selectedItem() != null;
         try {
             rows.setItems(search(txtKeyword.getText()));
+            if (editing) {
+                clearForm();   // tải lại làm mất dòng đang chọn, nên bỏ luôn dữ liệu cũ trên biểu mẫu
+            }
             UiUtil.fitColumns(table);
             int count = rows.getRowCount();
             lblCount.setText(count == 0 ? "Không tìm thấy kết quả phù hợp" : "Hiển thị " + count + " dòng");
@@ -189,7 +204,8 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         }
     }
 
-    private T selectedItem() {
+    /** Dòng đang chọn, null nếu chưa chọn. */
+    protected final T selectedItem() {
         int row = table.getSelectedRow();
         // Bảng có thể đang được sắp xếp nên phải đổi sang chỉ số thật
         return row < 0 ? null : rows.items.get(table.convertRowIndexToModel(row));
@@ -198,13 +214,26 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
     private void onSelectionChanged() {
         T item = selectedItem();
         if (btnUpdate != null) {
+            // Biểu mẫu đang chứa bản ghi có sẵn thì không cho Thêm, tránh thêm trùng mã
+            btnAdd.setEnabled(item == null && canEdit());
             btnUpdate.setEnabled(item != null && canEdit());
             btnDelete.setEnabled(item != null && canDelete());
+            rowButtons.forEach(button -> button.setEnabled(item != null));
+            lblHint.setText(hint(item));
         }
         if (item != null) {
             clearForm();
             fillForm(item);
         }
+    }
+
+    private String hint(T item) {
+        if (!canEdit()) {
+            return "Tài khoản này chỉ được xem.";
+        }
+        return item == null
+                ? "Nhập thông tin rồi bấm Thêm, hoặc chọn một dòng để sửa, xóa."
+                : "Đang chọn " + item + ". Muốn thêm mới, bấm Làm mới.";
     }
 
     private void resetForm() {

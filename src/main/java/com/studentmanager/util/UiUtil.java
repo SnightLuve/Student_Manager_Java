@@ -9,6 +9,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Image;
 import java.awt.Insets;
+import java.time.LocalDate;
 import java.util.List;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -126,6 +127,13 @@ public final class UiUtil {
         DefaultTableCellRenderer right = new DefaultTableCellRenderer();
         right.setHorizontalAlignment(SwingConstants.RIGHT);
         table.setDefaultRenderer(Number.class, right);
+        // Ô chứa LocalDate hiện dạng dd/MM/yyyy nhưng vẫn sắp xếp đúng theo ngày
+        table.setDefaultRenderer(LocalDate.class, new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                setText(value == null ? "" : Validator.DATE_FORMAT.format((LocalDate) value));
+            }
+        });
     }
 
     /** Chia độ rộng cột theo nội dung dài nhất, để tên và email không bị cắt. */

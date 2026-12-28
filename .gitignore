@@ -1,4 +1,11 @@
+# File build
 target/
+out/
+build/
+*.class
+*.log
+
+# Cấu hình IDE
 .idea/
 *.iml
 .vscode/
@@ -7,5 +14,6 @@ target/
 .settings/
 nbproject/private/
 nbactions.xml
+
 # Chứa mật khẩu SQL Server của từng máy, không đưa lên GitHub
 /db.properties

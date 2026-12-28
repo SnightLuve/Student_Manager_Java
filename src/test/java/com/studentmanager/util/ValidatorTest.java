@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import javax.swing.JComboBox;
 import javax.swing.JTextField;
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +42,15 @@ class ValidatorTest {
         v.score(field("-1"), "Điểm");
         ValidationException e = assertThrows(ValidationException.class, v::throwIfInvalid);
         assertEquals(8, e.getErrors().size());
+    }
+
+    @Test
+    void comboBoxChuaChonThiBaoLoi() {
+        JComboBox<String> combo = new JComboBox<>(new String[] {"CNTT", "KT"});
+        assertEquals("CNTT", v.choice(combo, "khoa"));
+        combo.setSelectedIndex(-1);
+        assertNull(v.choice(combo, "khoa"));
+        assertThrows(ValidationException.class, v::throwIfInvalid);
     }
 
     @Test

@@ -8,6 +8,8 @@ import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.text.JTextComponent;
 
 /**
@@ -109,6 +111,13 @@ public final class Validator {
         return fail(field, label + " phải là số từ 0 đến 10, tối đa 2 chữ số thập phân");
     }
 
+    /** Mục đang chọn trong JComboBox, bắt buộc phải chọn. */
+    public <E> E choice(JComboBox<E> comboBox, String label) {
+        comboBox.putClientProperty("JComponent.outline", null);
+        int index = comboBox.getSelectedIndex();
+        return index < 0 ? fail(comboBox, "Hãy chọn " + label) : comboBox.getItemAt(index);
+    }
+
     /** Lỗi riêng của từng màn hình, ví dụ ngày kết thúc phải sau ngày bắt đầu. */
     public void require(boolean condition, String message) {
         if (!condition) {
@@ -122,7 +131,7 @@ public final class Validator {
         }
     }
 
-    private <R> R fail(JTextComponent field, String message) {
+    private <R> R fail(JComponent field, String message) {
         field.putClientProperty("JComponent.outline", "error");
         errors.add(message);
         return null;

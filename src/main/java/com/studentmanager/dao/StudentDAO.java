@@ -30,14 +30,38 @@ public class StudentDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 List<Student> list = new ArrayList<>();
                 while (rs.next()) {
-                    list.add(new Student(rs.getString("student_id"), rs.getString("full_name"), rs.getString("gender"),
-                            rs.getObject("date_of_birth", LocalDate.class), rs.getString("email"),
-                            rs.getString("phone"), rs.getString("address"),
-                            StudentStatus.valueOf(rs.getString("status")), rs.getString("class_id")));
+                    list.add(map(rs));
                 }
                 return list;
             }
         }
+    }
+
+    /** Danh sách sinh viên của một lớp, xếp theo mã. */
+    public List<Student> findByClass(String classId) throws SQLException {
+        String sql = """
+                SELECT student_id, full_name, gender, date_of_birth, email, phone, address, status, class_id
+                FROM students
+                WHERE class_id = ?
+                ORDER BY student_id""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, classId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<Student> list = new ArrayList<>();
+                while (rs.next()) {
+                    list.add(map(rs));
+                }
+                return list;
+            }
+        }
+    }
+
+    private Student map(ResultSet rs) throws SQLException {
+        return new Student(rs.getString("student_id"), rs.getString("full_name"), rs.getString("gender"),
+                rs.getObject("date_of_birth", LocalDate.class), rs.getString("email"),
+                rs.getString("phone"), rs.getString("address"),
+                StudentStatus.valueOf(rs.getString("status")), rs.getString("class_id"));
     }
 
     // TODO(Huy) 3.1: insert, update, delete - làm theo FacultyDAO

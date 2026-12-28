@@ -39,8 +39,23 @@ public final class MessageUtil {
     }
 
     public static void dbError(Component parent, SQLException e) {
-        LOGGER.log(Level.WARNING, "Lỗi CSDL, mã " + e.getErrorCode(), e);
+        if (isUserError(e)) {
+            LOGGER.info(() -> "SQL Server từ chối thao tác, mã " + e.getErrorCode() + ": " + e.getMessage());
+        } else {
+            LOGGER.log(Level.WARNING, "Lỗi CSDL, mã " + e.getErrorCode(), e);
+        }
         error(parent, translate(e));
+    }
+
+    /**
+     * Lỗi do dữ liệu người dùng nhập (trùng, vi phạm ràng buộc, quá dài). Đã có hộp thoại báo nên
+     * chỉ ghi một dòng log; các lỗi khác ghi đầy đủ để dò nguyên nhân.
+     */
+    static boolean isUserError(SQLException e) {
+        return switch (e.getErrorCode()) {
+            case 2627, 2601, 547, 2628, 8152 -> true;
+            default -> false;
+        };
     }
 
     /** Đổi mã lỗi của SQL Server thành câu người dùng hiểu được. */
