@@ -52,6 +52,10 @@ public final class UiUtil {
         UIManager.put("TitlePane.foreground", Color.WHITE);
         UIManager.put("TitlePane.inactiveForeground", Color.WHITE);
         UIManager.put("TitlePane.menuBarEmbedded", false);
+        UIManager.put("FileChooser.cancelButtonText", "Hủy");
+        UIManager.put("FileChooser.lookInLabelText", "Thư mục:");
+        UIManager.put("FileChooser.fileNameLabelText", "Tên file:");
+        UIManager.put("FileChooser.filesOfTypeLabelText", "Loại file:");
         UIManager.put("Table.cellMargins", new Insets(2, 8, 2, 8));
         UIManager.put("Table.selectionBackground", SELECTION);
         UIManager.put("Table.selectionForeground", Color.BLACK);

@@ -7,6 +7,7 @@ import com.studentmanager.model.ClassRoom;
 import com.studentmanager.model.Faculty;
 import com.studentmanager.model.Student;
 import com.studentmanager.model.StudentStatus;
+import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.Session;
 import com.studentmanager.util.UiUtil;
 import com.studentmanager.util.ValidationException;
@@ -23,7 +24,7 @@ import javax.swing.JTextField;
 /**
  * Quản lý sinh viên. Mọi tài khoản được thêm và sửa, chỉ quản trị được xóa.
  *
- * <p>TODO(Huy) 3.3, 3.4, 3.5: ảnh, nhập Excel, xuất Excel.
+ * <p>TODO(Huy) 3.4, 3.5: nhập Excel, xuất Excel.
  */
 public class StudentPanel extends CrudPanel<Student> {
 
@@ -43,6 +44,7 @@ public class StudentPanel extends CrudPanel<Student> {
     private final JComboBox<String> cboGender = new JComboBox<>(new String[] {"Nam", "Nữ", "Khác"});
     private final JComboBox<StudentStatus> cboStatus = new JComboBox<>(StudentStatus.values());
     private final JComboBox<ClassRoom> cboClass = new JComboBox<>();
+    private final PhotoField photoField = new PhotoField();
 
     private final JComboBox<Faculty> cboFilterFaculty = UiUtil.filterCombo("Tất cả khoa");
     private final JComboBox<ClassRoom> cboFilterClass = UiUtil.filterCombo("Tất cả lớp");
@@ -92,13 +94,18 @@ public class StudentPanel extends CrudPanel<Student> {
     @Override
     protected JComponent createForm() {
         txtBirth.putClientProperty("JTextField.placeholderText", "dd/MM/yyyy");
-        JPanel form = new JPanel(new BorderLayout());
-        form.setOpaque(false);
-        form.add(UiUtil.form(4,
+        JPanel fields = new JPanel(new BorderLayout());
+        fields.setOpaque(false);
+        fields.add(UiUtil.form(4,
                 "Mã sinh viên *", txtId, "Họ và tên *", txtName, "Ngày sinh *", txtBirth, "Giới tính *", cboGender,
                 "Lớp *", cboClass, "Trạng thái *", cboStatus, "Email", txtEmail, "Số điện thoại", txtPhone),
                 BorderLayout.CENTER);
-        form.add(UiUtil.form(1, "Địa chỉ", txtAddress), BorderLayout.SOUTH);
+        fields.add(UiUtil.form(1, "Địa chỉ", txtAddress), BorderLayout.SOUTH);
+
+        JPanel form = new JPanel(new BorderLayout(6, 0));
+        form.setOpaque(false);
+        form.add(fields, BorderLayout.CENTER);
+        form.add(photoField, BorderLayout.EAST);
         return form;
     }
 
@@ -114,6 +121,11 @@ public class StudentPanel extends CrudPanel<Student> {
         cboGender.setSelectedItem(s.gender());
         cboStatus.setSelectedItem(s.status());
         selectClass(s.classId());
+        try {
+            photoField.setPhoto(studentDAO.findPhoto(s.studentId()));
+        } catch (SQLException e) {
+            MessageUtil.dbError(this, e);   // ảnh coi như chưa đổi, nên bấm Sửa không làm mất ảnh cũ
+        }
     }
 
     @Override
@@ -128,6 +140,7 @@ public class StudentPanel extends CrudPanel<Student> {
             comboBox.putClientProperty("JComponent.outline", null);
         }
         cboStatus.setSelectedItem(StudentStatus.STUDYING);
+        photoField.setPhoto(null);
     }
 
     /** Chọn lớp theo mã. Mã null hoặc không còn tồn tại thì để trống. */
@@ -158,12 +171,12 @@ public class StudentPanel extends CrudPanel<Student> {
 
     @Override
     protected void insert(Student s) throws SQLException {
-        studentDAO.insert(s);
+        studentDAO.insert(s, photoField.getPhoto());
     }
 
     @Override
     protected boolean update(Student s) throws SQLException {
-        return studentDAO.update(s);
+        return studentDAO.update(s, photoField.isChanged(), photoField.getPhoto());
     }
 
     @Override

@@ -77,32 +77,42 @@ public class StudentDAO {
                 StudentStatus.valueOf(rs.getString("status")), rs.getString("class_id"));
     }
 
-    /** Ảnh để trống, được lưu riêng ở chức năng 3.3. */
-    public void insert(Student student) throws SQLException {
+    /** @param photo ảnh JPG, null nếu không có */
+    public void insert(Student student, byte[] photo) throws SQLException {
         String sql = """
-                INSERT INTO students (full_name, gender, date_of_birth, email, phone, address, status, class_id, student_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""";
+                INSERT INTO students (full_name, gender, date_of_birth, email, phone, address, status, class_id,
+                                      student_id, photo)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             setParameters(ps, student);
+            ps.setString(9, student.studentId());
+            ps.setBytes(10, photo);
             ps.executeUpdate();
         }
     }
 
-    /** @return false nếu không còn sinh viên có mã này */
-    public boolean update(Student student) throws SQLException {
+    /**
+     * @param photoChanged false thì giữ nguyên ảnh đang có, bỏ qua tham số photo
+     * @return false nếu không còn sinh viên có mã này
+     */
+    public boolean update(Student student, boolean photoChanged, byte[] photo) throws SQLException {
         String sql = """
                 UPDATE students SET full_name = ?, gender = ?, date_of_birth = ?, email = ?, phone = ?,
-                       address = ?, status = ?, class_id = ?
+                       address = ?, status = ?, class_id = ?,
+                       photo = CASE WHEN ? = 1 THEN ? ELSE photo END
                 WHERE student_id = ?""";
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             setParameters(ps, student);
+            ps.setInt(9, photoChanged ? 1 : 0);
+            ps.setBytes(10, photo);
+            ps.setString(11, student.studentId());
             return ps.executeUpdate() > 0;
         }
     }
 
-    /** insert và update dùng cùng thứ tự tham số, mã sinh viên ở cuối. */
+    /** 8 tham số đầu, giống nhau ở insert và update. */
     private void setParameters(PreparedStatement ps, Student s) throws SQLException {
         ps.setNString(1, s.fullName());
         ps.setNString(2, s.gender());
@@ -112,7 +122,6 @@ public class StudentDAO {
         ps.setNString(6, s.address());
         ps.setString(7, s.status().name());
         ps.setString(8, s.classId());
-        ps.setString(9, s.studentId());
     }
 
     /** Điểm của sinh viên bị xóa theo (ON DELETE CASCADE). */
@@ -138,5 +147,15 @@ public class StudentDAO {
         }
     }
 
-    // TODO(Huy) 3.3: findPhoto(studentId), updatePhoto(studentId, byte[])
+    /** Ảnh của sinh viên, null nếu chưa có. Đọc riêng để danh sách sinh viên tải nhanh. */
+    public byte[] findPhoto(String studentId) throws SQLException {
+        String sql = "SELECT photo FROM students WHERE student_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getBytes("photo") : null;
+            }
+        }
+    }
 }

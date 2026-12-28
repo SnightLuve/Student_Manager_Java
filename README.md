@@ -137,9 +137,9 @@ Student_Manager_Java/
     │   │   ├── CrudPanel.java      # Khung chung của mọi màn hình quản lý
     │   │   ├── FacultyPanel.java   # ⭐ Màn hình mẫu đầy đủ
     │   │   └── ...                 # Màn hình khác: đã xem và tìm kiếm
-    │   └── util/                   # Kết nối, kiểm tra dữ liệu, thông báo, băm mật khẩu, giao diện
+    │   └── util/                   # Kết nối, kiểm tra dữ liệu, thông báo, băm mật khẩu, ảnh, giao diện
     ├── main/resources/images/      # Icon SVG (Lucide, giấy phép ISC)
-    └── test/java/                  # Kiểm thử Validator và PasswordUtil
+    └── test/java/                  # Kiểm thử các lớp trong util
 ```
 
 **Luồng xử lý:** `View` (nhận thao tác người dùng, kiểm tra dữ liệu) → `DAO` (PreparedStatement) → `SQL Server`; kết quả trả về dưới dạng đối tượng `Model` rồi hiển thị lên `JTable`.
@@ -268,7 +268,7 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 | 2.3 | Xem sinh viên theo lớp | Bắt buộc | Huy | ✅ |
 | 3.1 | Thêm, sửa, xóa sinh viên | Bắt buộc | Huy | ✅ |
 | 3.2 | Tìm kiếm nhiều điều kiện | Bắt buộc | Huy | ✅ |
-| 3.3 | Ảnh sinh viên | Mở rộng | Huy | 🔲 |
+| 3.3 | Ảnh sinh viên | Mở rộng | Huy | ✅ |
 | 3.4 | Nhập từ Excel | Mở rộng | Huy | 🔲 |
 | 3.5 | Xuất Excel | Mở rộng | Huy | 🔲 |
 | 4.1 | Quản lý môn học | Bắt buộc | Sơn | 🟡 |
