@@ -83,14 +83,18 @@ class BackupDialog extends JDialog {
         setSize(820, 460);
         setLocationRelativeTo(owner);
 
-        runInBackground("Đang đọc danh sách sao lưu…", () -> { }, () -> { });
+        loadBackups();
+    }
+
+    private void loadBackups() {
+        runInBackground("Đang đọc danh sách sao lưu…", () -> { }, () -> { }, () -> { });
     }
 
     private void backup() {
         runInBackground("Đang sao lưu…", () -> backupDAO.backup("Sao lưu thủ công"), () -> {
             table.setRowSelectionInterval(0, 0);
             MessageUtil.info(this, "Đã sao lưu ra file:\n" + backups.get(0).path());
-        });
+        }, () -> { });
     }
 
     private void restore() {
@@ -108,7 +112,7 @@ class BackupDialog extends JDialog {
             MessageUtil.info(this, "Đã phục hồi dữ liệu. Hãy đăng nhập lại.");
             dispose();
             afterRestore.run();
-        });
+        }, this::loadBackups);   // bản sao lưu tự động có thể đã được tạo trước khi bị lỗi
     }
 
     /** Một lệnh gọi CSDL. */
@@ -120,8 +124,9 @@ class BackupDialog extends JDialog {
      * Chạy lệnh ở luồng nền để cửa sổ không bị treo, rồi tải lại danh sách.
      *
      * @param afterSuccess chạy trên luồng giao diện, chỉ khi lệnh thành công
+     * @param afterFailure chạy trên luồng giao diện, sau khi đã báo lỗi
      */
-    private void runInBackground(String status, Task task, Runnable afterSuccess) {
+    private void runInBackground(String status, Task task, Runnable afterSuccess, Runnable afterFailure) {
         setBusy(true, status);
         new SwingWorker<List<Backup>, Void>() {
             @Override
@@ -140,6 +145,7 @@ class BackupDialog extends JDialog {
                     setBusy(false, " ");
                     if (e.getCause() instanceof SQLException sqlException) {
                         MessageUtil.dbError(BackupDialog.this, sqlException);
+                        afterFailure.run();
                     } else {
                         throw new IllegalStateException(e.getCause());
                     }

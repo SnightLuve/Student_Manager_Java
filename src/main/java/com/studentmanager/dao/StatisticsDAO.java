@@ -56,18 +56,15 @@ public class StatisticsDAO {
         String sql = """
                 SELECT student_id, full_name, class_id, semester_name, total_credits, failed_credits, gpa
                 FROM vw_semester_gpa
-                WHERE (student_id LIKE ? OR full_name LIKE ? OR class_id LIKE ?)
+                WHERE CONCAT_WS(CHAR(10), student_id, full_name, class_id) COLLATE %s LIKE ?
                   AND semester_id = COALESCE(?, semester_id)
                   AND faculty_id = COALESCE(?, faculty_id)
-                ORDER BY semester_id DESC, gpa DESC""";
+                ORDER BY semester_id DESC, gpa DESC""".formatted(DaoUtil.collation(keyword));
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
-            ps.setNString(3, pattern);
-            ps.setString(4, semesterId);
-            ps.setString(5, facultyId);
+            ps.setNString(1, DaoUtil.contains(keyword));
+            ps.setString(2, semesterId);
+            ps.setString(3, facultyId);
             try (ResultSet rs = ps.executeQuery()) {
                 List<SemesterGpa> list = new ArrayList<>();
                 while (rs.next()) {

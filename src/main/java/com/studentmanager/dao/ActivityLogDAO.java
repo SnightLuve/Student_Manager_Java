@@ -17,13 +17,11 @@ public class ActivityLogDAO {
         String sql = """
                 SELECT TOP 500 l.log_id, u.username, l.action, l.table_name, l.record_id, l.created_at
                 FROM activity_logs l JOIN users u ON u.user_id = l.user_id
-                WHERE u.username LIKE ? OR l.action LIKE ?
-                ORDER BY l.log_id DESC""";
+                WHERE CONCAT_WS(CHAR(10), u.username, l.action) COLLATE %s LIKE ?
+                ORDER BY l.log_id DESC""".formatted(DaoUtil.collation(keyword));
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
+            ps.setNString(1, DaoUtil.contains(keyword));
             try (ResultSet rs = ps.executeQuery()) {
                 List<ActivityLog> list = new ArrayList<>();
                 while (rs.next()) {

@@ -84,7 +84,7 @@ public class StudentPanel extends CrudPanel<Student> {
         if (!Session.isAdmin()) {
             return List.of(btnExport);
         }
-        JButton btnImport = UiUtil.button("Nhập Excel", null, 'N');
+        JButton btnImport = UiUtil.button("Nhập Excel", null, 'P');
         btnImport.addActionListener(e -> {
             new ImportStudentsDialog(SwingUtilities.getWindowAncestor(this)).setVisible(true);
             refreshData();

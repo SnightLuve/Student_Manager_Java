@@ -37,13 +37,11 @@ public class UserDAO {
     public List<User> search(String keyword) throws SQLException {
         String sql = """
                 SELECT user_id, username, full_name, role, is_active FROM users
-                WHERE username LIKE ? OR full_name LIKE ?
-                ORDER BY username""";
+                WHERE CONCAT_WS(CHAR(10), username, full_name) COLLATE %s LIKE ?
+                ORDER BY username""".formatted(DaoUtil.collation(keyword));
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
+            ps.setNString(1, DaoUtil.contains(keyword));
             try (ResultSet rs = ps.executeQuery()) {
                 List<User> list = new ArrayList<>();
                 while (rs.next()) {

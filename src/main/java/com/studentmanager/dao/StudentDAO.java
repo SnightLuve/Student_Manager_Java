@@ -30,21 +30,17 @@ public class StudentDAO {
                        s.status, s.class_id
                 FROM students s
                 JOIN classes c ON c.class_id = s.class_id
-                WHERE (s.student_id LIKE ? OR s.full_name LIKE ? OR s.email LIKE ? OR s.phone LIKE ?)
+                WHERE CONCAT_WS(CHAR(10), s.student_id, s.full_name, s.email, s.phone) COLLATE %s LIKE ?
                   AND c.faculty_id = COALESCE(?, c.faculty_id)
                   AND s.class_id = COALESCE(?, s.class_id)
                   AND s.status = COALESCE(?, s.status)
-                ORDER BY s.student_id""";
+                ORDER BY s.student_id""".formatted(DaoUtil.collation(keyword));
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
-            ps.setNString(3, pattern);
-            ps.setNString(4, pattern);
-            ps.setString(5, facultyId);
-            ps.setString(6, classId);
-            ps.setString(7, status == null ? null : status.name());
+            ps.setNString(1, DaoUtil.contains(keyword));
+            ps.setString(2, facultyId);
+            ps.setString(3, classId);
+            ps.setString(4, status == null ? null : status.name());
             try (ResultSet rs = ps.executeQuery()) {
                 List<Student> list = new ArrayList<>();
                 while (rs.next()) {

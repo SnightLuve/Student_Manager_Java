@@ -17,13 +17,11 @@ public class SemesterDAO {
         String sql = """
                 SELECT semester_id, semester_name, start_date, end_date
                 FROM semesters
-                WHERE semester_id LIKE ? OR semester_name LIKE ?
-                ORDER BY start_date DESC""";
+                WHERE CONCAT_WS(CHAR(10), semester_id, semester_name) COLLATE %s LIKE ?
+                ORDER BY start_date DESC""".formatted(DaoUtil.collation(keyword));
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
+            ps.setNString(1, DaoUtil.contains(keyword));
             try (ResultSet rs = ps.executeQuery()) {
                 List<Semester> list = new ArrayList<>();
                 while (rs.next()) {

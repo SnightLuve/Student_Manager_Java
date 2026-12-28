@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -91,7 +92,7 @@ public final class StudentExcel {
                 if (row.getRowNum() <= header.getRowNum()) {
                     continue;
                 }
-                List<String> values = COLUMNS.stream().map(name -> read(row, positions.get(name))).toList();
+                List<String> values = COLUMNS.stream().map(name -> read(row, name, positions.get(name))).toList();
                 if (values.stream().allMatch(String::isEmpty)) {
                     continue;
                 }
@@ -135,6 +136,12 @@ public final class StudentExcel {
         return positions;
     }
 
+    /** Nội dung ô thuộc cột name. Số điện thoại gõ vào ô kiểu số bị Excel bỏ mất số 0 ở đầu nên phải thêm lại. */
+    private static String read(Row row, String name, Integer column) {
+        String text = read(row, column);
+        return name.equals(PHONE) && text.matches("[1-9]\\d{8}") ? "0" + text : text;
+    }
+
     /** Nội dung một ô dưới dạng chữ. Ô trống hoặc cột không có trong file thì trả về chuỗi rỗng. */
     private static String read(Row row, Integer column) {
         Cell cell = column == null ? null : row.getCell(column);
@@ -149,8 +156,9 @@ public final class StudentExcel {
         formatter.setUseCachedValuesForFormulaCells(true);
         // Excel trên máy Mac có thể lưu dấu tiếng Việt tách rời, NFC ghép lại thành một ký tự
         String text = Normalizer.normalize(formatter.formatCellValue(cell).trim(), Normalizer.Form.NFC);
-        // Số điện thoại gõ vào ô kiểu số bị Excel bỏ mất số 0 ở đầu
-        return type == CellType.NUMERIC && text.matches("[1-9]\\d{8}") ? "0" + text : text;
+        // Số dài như mã sinh viên 12 chữ số bị rút gọn thành dạng 2.021E+11
+        return type == CellType.NUMERIC && text.contains("E+")
+                ? BigDecimal.valueOf(cell.getNumericCellValue()).toPlainString() : text;
     }
 
     /** Kiểm tra từng dòng, nhớ mã và email đã gặp để báo trùng ngay trong file. */

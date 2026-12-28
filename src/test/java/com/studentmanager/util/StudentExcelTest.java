@@ -113,6 +113,21 @@ class StudentExcelTest {
         assertEquals(LocalDate.of(2005, 4, 3), result.student().dateOfBirth());
     }
 
+    /** Mã sinh viên toàn chữ số ở ô kiểu số: không được thêm số 0 như số điện thoại, không bị rút gọn. */
+    @Test
+    void keepsNumericStudentIds() throws IOException {
+        double[] ids = {123456789, 1234567890, 202100012345.0};
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet();
+        writeRow(sheet, 0, StudentExcel.COLUMNS.toArray(String[]::new));
+        for (int i = 0; i < ids.length; i++) {
+            writeRow(sheet, i + 1, null, "Lê Cường", "01/01/2005", "Nam", "CNTT01");
+            sheet.getRow(i + 1).createCell(0).setCellValue(ids[i]);
+        }
+        assertEquals(List.of("123456789", "1234567890", "202100012345"),
+                StudentExcel.read(save(workbook), CLASSES, EXISTING).stream().map(r -> r.student().studentId()).toList());
+    }
+
     @Test
     void rejectsUnusableFiles() throws IOException {
         assertThrows(IOException.class, this::read);   // chỉ có dòng tiêu đề

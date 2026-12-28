@@ -15,18 +15,16 @@ import java.util.List;
  */
 public class FacultyDAO {
 
-    /** Tìm gần đúng theo mã hoặc tên. Từ khóa rỗng thì trả về tất cả. */
+    /** Tìm gần đúng theo mã hoặc tên, xem {@link DaoUtil#collation}. Từ khóa rỗng thì trả về tất cả. */
     public List<Faculty> search(String keyword) throws SQLException {
         String sql = """
                 SELECT faculty_id, faculty_name, phone FROM faculties
-                WHERE faculty_id LIKE ? OR faculty_name LIKE ?
-                ORDER BY faculty_id""";
+                WHERE CONCAT_WS(CHAR(10), faculty_id, faculty_name) COLLATE %s LIKE ?
+                ORDER BY faculty_id""".formatted(DaoUtil.collation(keyword));
         // try-with-resources tự đóng kết nối, câu lệnh và kết quả, kể cả khi có lỗi
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
+            ps.setNString(1, DaoUtil.contains(keyword));
             try (ResultSet rs = ps.executeQuery()) {
                 List<Faculty> list = new ArrayList<>();
                 while (rs.next()) {

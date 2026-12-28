@@ -16,13 +16,11 @@ public class SubjectDAO {
         String sql = """
                 SELECT subject_id, subject_name, credits, attendance_weight, midterm_weight
                 FROM subjects
-                WHERE subject_id LIKE ? OR subject_name LIKE ?
-                ORDER BY subject_id""";
+                WHERE CONCAT_WS(CHAR(10), subject_id, subject_name) COLLATE %s LIKE ?
+                ORDER BY subject_id""".formatted(DaoUtil.collation(keyword));
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
+            ps.setNString(1, DaoUtil.contains(keyword));
             try (ResultSet rs = ps.executeQuery()) {
                 List<Subject> list = new ArrayList<>();
                 while (rs.next()) {

@@ -17,14 +17,11 @@ public class ScoreDAO {
                 SELECT student_id, full_name, class_id, subject_id, subject_name, credits, semester_id, semester_name,
                        attendance_score, midterm_score, final_score, total_score, letter_grade
                 FROM vw_score_details
-                WHERE student_id LIKE ? OR full_name LIKE ? OR subject_name LIKE ?
-                ORDER BY semester_id DESC, student_id, subject_id""";
+                WHERE CONCAT_WS(CHAR(10), student_id, full_name, subject_name) COLLATE %s LIKE ?
+                ORDER BY semester_id DESC, student_id, subject_id""".formatted(DaoUtil.collation(keyword));
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
-            ps.setNString(3, pattern);
+            ps.setNString(1, DaoUtil.contains(keyword));
             try (ResultSet rs = ps.executeQuery()) {
                 List<Score> list = new ArrayList<>();
                 while (rs.next()) {

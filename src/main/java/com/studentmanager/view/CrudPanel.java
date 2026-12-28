@@ -5,10 +5,13 @@ import com.studentmanager.util.UiUtil;
 import com.studentmanager.util.ValidationException;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import javax.swing.BorderFactory;
@@ -22,6 +25,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.text.JTextComponent;
 
 /**
  * Khung chung cho các màn hình quản lý: biểu mẫu ở trên, nút lệnh và ô tìm kiếm ở giữa, JTable ở dưới.
@@ -49,6 +53,9 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
     private transient List<JComboBox<?>> filters = List.of();
     private final JButton btnClearFilters = UiUtil.button("Bỏ lọc", null, (char) 0);
     private boolean refreshing;
+    private JComponent form;
+    private transient T current;                              // bản ghi đang ở trên biểu mẫu, null nếu đang nhập mới
+    private transient List<Object> savedValues = List.of();   // nội dung biểu mẫu khi vừa mở bản ghi đó
 
     protected CrudPanel(String title, String... columns) {
         this.title = title;
@@ -147,7 +154,7 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
 
         JPanel top = new JPanel(new BorderLayout(0, 10));
         top.add(UiUtil.title(title), BorderLayout.NORTH);
-        JComponent form = createForm();
+        form = createForm();
         JPanel toolbar = new JPanel(new BorderLayout());
         if (form != null) {
             JPanel card = new JPanel(new BorderLayout());
@@ -267,13 +274,15 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         if (refreshing) {
             return;   // các JComboBox tự phát sự kiện khi đang được nạp lại
         }
-        boolean editing = selectedItem() != null;
+        boolean unsaved = hasUnsavedChanges();
         refreshing = true;
         try {
             loadLists();
             rows.setItems(search(txtKeyword.getText()));
-            if (editing) {
-                clearForm();   // tải lại làm mất dòng đang chọn, nên bỏ luôn dữ liệu cũ trên biểu mẫu
+            if (unsaved) {
+                reselectCurrent();
+            } else if (current != null) {
+                resetForm();   // tải lại làm mất dòng đang chọn, nên bỏ luôn dữ liệu cũ trên biểu mẫu
             }
             UiUtil.fitColumns(table);
             int count = rows.getRowCount();
@@ -287,11 +296,44 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         }
     }
 
-    /** Dòng đang chọn, null nếu chưa chọn. */
+    /** Bản ghi đang chọn, null nếu chưa chọn. */
     protected final T selectedItem() {
-        int row = table.getSelectedRow();
-        // Bảng có thể đang được sắp xếp nên phải đổi sang chỉ số thật
-        return row < 0 ? null : rows.items.get(table.convertRowIndexToModel(row));
+        return current;
+    }
+
+    /** Đang sửa một bản ghi mà chưa bấm Sửa. */
+    private boolean hasUnsavedChanges() {
+        return current != null && canEdit() && !currentValues().equals(savedValues);
+    }
+
+    /** Nội dung biểu mẫu, để biết người dùng đã sửa gì chưa. Màn hình chỉ xem thì luôn rỗng. */
+    private List<Object> currentValues() {
+        return form == null ? List.of() : formValues(form);
+    }
+
+    private static List<Object> formValues(Container container) {
+        List<Object> values = new ArrayList<>();
+        for (Component component : container.getComponents()) {
+            if (component instanceof JTextComponent field) {
+                values.add(field.getText());
+            } else if (component instanceof JComboBox<?> comboBox) {
+                values.add(comboBox.getSelectedItem());
+            } else if (component instanceof PhotoField photoField) {
+                values.add(photoField.isChanged());
+            } else if (component instanceof Container child) {
+                values.addAll(formValues(child));
+            }
+        }
+        return values;
+    }
+
+    /** Đánh dấu lại dòng đang sửa dở sau khi tải lại bảng. Dòng có thể đã bị ô lọc ẩn đi. */
+    private void reselectCurrent() {
+        int index = rows.items.indexOf(current);
+        if (index >= 0) {
+            int row = table.convertRowIndexToView(index);
+            table.setRowSelectionInterval(row, row);
+        }
     }
 
     /** Các dòng đang hiện trong bảng, đúng thứ tự người dùng đang sắp xếp. */
@@ -301,7 +343,19 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
     }
 
     private void onSelectionChanged() {
-        T item = selectedItem();
+        if (refreshing) {
+            return;   // tải lại bảng làm mất dòng đang chọn, refreshData sẽ xử lý
+        }
+        int row = table.getSelectedRow();
+        // Bảng có thể đang được sắp xếp nên phải đổi sang chỉ số thật
+        T item = row < 0 ? null : rows.items.get(table.convertRowIndexToModel(row));
+        if (item == null || !item.equals(current)) {   // sắp xếp cột cũng phát sự kiện này, khi đó giữ phần đang sửa
+            setCurrent(item);
+        }
+    }
+
+    private void setCurrent(T item) {
+        current = item;
         if (btnUpdate != null) {
             // Biểu mẫu đang chứa bản ghi có sẵn thì không cho Thêm, tránh thêm trùng mã
             btnAdd.setEnabled(item == null && canEdit());
@@ -313,6 +367,7 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         if (item != null) {
             clearForm();
             fillForm(item);
+            savedValues = currentValues();
         }
     }
 
@@ -327,19 +382,26 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
 
     private void resetForm() {
         table.clearSelection();
+        setCurrent(null);
         clearForm();
     }
 
     private void save(boolean isNew) {
         try {
             T item = readForm();
+            boolean saved = true;
             if (isNew) {
                 insert(item);
-            } else if (!update(item)) {
-                MessageUtil.warning(this, "Bản ghi này không còn trong cơ sở dữ liệu.");
+            } else {
+                saved = update(item);
             }
             resetForm();
             refreshData();
+            if (!saved) {
+                MessageUtil.warning(this, "Bản ghi này không còn trong cơ sở dữ liệu.");
+            } else if (isFiltering() && !rows.items.contains(item)) {
+                MessageUtil.info(this, "Đã lưu " + item + ".\nBảng đang được lọc nên không hiện dòng này.");
+            }
         } catch (ValidationException e) {
             MessageUtil.validation(this, e);
         } catch (SQLException e) {

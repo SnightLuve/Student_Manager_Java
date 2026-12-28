@@ -17,14 +17,11 @@ public class ClassRoomDAO {
         String sql = """
                 SELECT c.class_id, c.class_name, c.course_year, c.faculty_id, f.faculty_name
                 FROM classes c JOIN faculties f ON f.faculty_id = c.faculty_id
-                WHERE c.class_id LIKE ? OR c.class_name LIKE ? OR f.faculty_name LIKE ?
-                ORDER BY c.class_id""";
+                WHERE CONCAT_WS(CHAR(10), c.class_id, c.class_name, f.faculty_name) COLLATE %s LIKE ?
+                ORDER BY c.class_id""".formatted(DaoUtil.collation(keyword));
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            String pattern = DaoUtil.contains(keyword);
-            ps.setNString(1, pattern);
-            ps.setNString(2, pattern);
-            ps.setNString(3, pattern);
+            ps.setNString(1, DaoUtil.contains(keyword));
             try (ResultSet rs = ps.executeQuery()) {
                 List<ClassRoom> list = new ArrayList<>();
                 while (rs.next()) {
