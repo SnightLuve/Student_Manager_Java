@@ -7,13 +7,15 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.text.JTextComponent;
 
 /**
- * Kiểm tra dữ liệu trên biểu mẫu. Mỗi hàm đọc một ô, đánh dấu đỏ nếu sai và gom lỗi lại.
+ * Kiểm tra dữ liệu người dùng nhập và gom lỗi lại để báo một lần.
+ * Với ô trên biểu mẫu, hàm đọc ô đó và đánh dấu đỏ nếu sai.
  * Gọi {@link #throwIfInvalid()} sau khi đã đọc hết các ô.
  *
  * <p>Ô không bắt buộc mà để trống thì hàm trả về null.
@@ -24,59 +26,106 @@ public final class Validator {
     public static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
+    private static final int MIN_AGE = 17;
+    private static final int MAX_AGE = 100;
     private static final Pattern CODE = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}");
     private static final Pattern PHONE = Pattern.compile("0\\d{9}");
 
     private final List<String> errors = new ArrayList<>();
 
+    // ----- Kiểm tra một chuỗi, dùng cho dữ liệu đọc từ file -----
+
     /** Mã (khóa chính): bắt buộc, chỉ gồm chữ không dấu, số, gạch ngang, gạch dưới. */
-    public String code(JTextComponent field, String label, int maxLength) {
-        String value = text(field, label, true, maxLength);
+    public String code(String input, String label, int maxLength) {
+        String value = text(input, label, true, maxLength);
         if (value != null && !CODE.matcher(value).matches()) {
-            return fail(field, label + " chỉ gồm chữ không dấu, số, dấu - và _");
+            return fail(label + " chỉ gồm chữ không dấu, số, dấu - và _");
         }
         return value == null ? null : value.toUpperCase();
     }
 
-    public String text(JTextComponent field, String label, boolean required, int maxLength) {
-        String value = field.getText().trim();
-        field.putClientProperty("JComponent.outline", null);
+    public String text(String input, String label, boolean required, int maxLength) {
+        String value = input.trim();
         if (value.isEmpty()) {
-            return required ? fail(field, label + " không được để trống") : null;
+            return required ? fail(label + " không được để trống") : null;
         }
         if (value.length() > maxLength) {
-            return fail(field, label + " dài tối đa " + maxLength + " ký tự");
+            return fail(label + " dài tối đa " + maxLength + " ký tự");
         }
         return value;
     }
 
-    public String email(JTextComponent field, String label, boolean required) {
-        String value = text(field, label, required, 100);
+    public String email(String input, String label, boolean required) {
+        String value = text(input, label, required, 100);
         if (value != null && !EMAIL.matcher(value).matches()) {
-            return fail(field, label + " không đúng định dạng");
+            return fail(label + " không đúng định dạng");
         }
         return value;
     }
 
-    public String phone(JTextComponent field, String label, boolean required) {
-        String value = text(field, label, required, 15);
+    public String phone(String input, String label, boolean required) {
+        String value = text(input, label, required, 15);
         if (value != null && !PHONE.matcher(value).matches()) {
-            return fail(field, label + " phải có 10 chữ số, bắt đầu bằng 0");
+            return fail(label + " phải có 10 chữ số, bắt đầu bằng 0");
         }
         return value;
     }
 
-    public LocalDate date(JTextComponent field, String label, boolean required) {
-        String value = text(field, label, required, 10);
+    public LocalDate date(String input, String label, boolean required) {
+        String value = text(input, label, required, 10);
         if (value == null) {
             return null;
         }
         try {
             return LocalDate.parse(value, DATE_FORMAT);
         } catch (DateTimeParseException e) {
-            return fail(field, label + " không hợp lệ, nhập theo dạng dd/MM/yyyy");
+            return fail(label + " không hợp lệ, nhập theo dạng dd/MM/yyyy");
         }
+    }
+
+    /** Ngày sinh của sinh viên, bắt buộc và phải hợp lý với tuổi đi học. */
+    public LocalDate birthDate(String input, String label) {
+        LocalDate birth = date(input, label, true);
+        LocalDate today = LocalDate.now();
+        if (birth != null && (birth.isAfter(today.minusYears(MIN_AGE)) || birth.isBefore(today.minusYears(MAX_AGE)))) {
+            return fail(label + " không hợp lý, sinh viên phải từ " + MIN_AGE + " đến " + MAX_AGE + " tuổi");
+        }
+        return birth;
+    }
+
+    // ----- Kiểm tra ô nhập trên biểu mẫu -----
+
+    public String code(JTextComponent field, String label, int maxLength) {
+        return check(field, () -> code(field.getText(), label, maxLength));
+    }
+
+    public String text(JTextComponent field, String label, boolean required, int maxLength) {
+        return check(field, () -> text(field.getText(), label, required, maxLength));
+    }
+
+    public String email(JTextComponent field, String label, boolean required) {
+        return check(field, () -> email(field.getText(), label, required));
+    }
+
+    public String phone(JTextComponent field, String label, boolean required) {
+        return check(field, () -> phone(field.getText(), label, required));
+    }
+
+    public LocalDate date(JTextComponent field, String label, boolean required) {
+        return check(field, () -> date(field.getText(), label, required));
+    }
+
+    public LocalDate birthDate(JTextComponent field, String label) {
+        return check(field, () -> birthDate(field.getText(), label));
+    }
+
+    /** Chạy phép kiểm tra rồi tô viền đỏ cho ô nếu có lỗi mới, bỏ viền nếu không. */
+    private <R> R check(JComponent field, Supplier<R> rule) {
+        int before = errors.size();
+        R value = rule.get();
+        field.putClientProperty("JComponent.outline", errors.size() > before ? "error" : null);
+        return value;
     }
 
     /** Số nguyên bắt buộc trong khoảng [min, max]. */
@@ -125,15 +174,24 @@ public final class Validator {
         }
     }
 
+    public List<String> getErrors() {
+        return List.copyOf(errors);
+    }
+
     public void throwIfInvalid() throws ValidationException {
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
         }
     }
 
-    private <R> R fail(JComponent field, String message) {
-        field.putClientProperty("JComponent.outline", "error");
+    /** Lỗi không gắn với ô nào trên biểu mẫu. */
+    public <R> R fail(String message) {
         errors.add(message);
         return null;
+    }
+
+    private <R> R fail(JComponent field, String message) {
+        field.putClientProperty("JComponent.outline", "error");
+        return fail(message);
     }
 }

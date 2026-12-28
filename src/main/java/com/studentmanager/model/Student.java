@@ -7,6 +7,11 @@ public record Student(String studentId, String fullName, String gender, LocalDat
                       String email, String phone, String address,
                       StudentStatus status, String classId) {
 
+    /** Độ dài tối đa, trùng với các cột trong bảng students. */
+    public static final int MAX_ID = 15;
+    public static final int MAX_NAME = 100;
+    public static final int MAX_ADDRESS = 200;
+
     @Override
     public String toString() {
         return studentId + " – " + fullName;

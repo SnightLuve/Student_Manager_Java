@@ -7,6 +7,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -117,6 +118,11 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         return List.of();
     }
 
+    /** Nút không cần chọn dòng, ví dụ nhập và xuất Excel. Đặt bên phải các ô lọc. */
+    protected List<JButton> createToolButtons() {
+        return List.of();
+    }
+
     /** Người dùng hiện tại có được thêm và sửa không. */
     protected boolean canEdit() {
         return true;
@@ -151,8 +157,9 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         }
         toolbar.add(createSearchBar(), form != null ? BorderLayout.EAST : BorderLayout.WEST);
         filters = createFilters();
-        if (!filters.isEmpty()) {
-            toolbar.add(createFilterBar(), BorderLayout.SOUTH);
+        List<JButton> toolButtons = createToolButtons();
+        if (!filters.isEmpty() || !toolButtons.isEmpty()) {
+            toolbar.add(createFilterBar(toolButtons), BorderLayout.SOUTH);
         }
         top.add(toolbar, BorderLayout.SOUTH);
 
@@ -207,15 +214,24 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         return panel;
     }
 
-    private JPanel createFilterBar() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        panel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
-        for (JComboBox<?> filter : filters) {
-            filter.addActionListener(e -> refreshData());
-            panel.add(filter);
+    private JPanel createFilterBar(List<JButton> toolButtons) {
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        // GridLayout để các ô lọc co giãn theo độ rộng cửa sổ
+        JPanel filterPanel = new JPanel(new GridLayout(1, 0, 8, 0));
+        if (!filters.isEmpty()) {
+            for (JComboBox<?> filter : filters) {
+                filter.addActionListener(e -> refreshData());
+                filterPanel.add(filter);
+            }
+            btnClearFilters.addActionListener(e -> clearFilters());
+            buttons.add(btnClearFilters);
         }
-        btnClearFilters.addActionListener(e -> clearFilters());
-        panel.add(btnClearFilters);
+        toolButtons.forEach(buttons::add);
+
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 0));
+        panel.add(filterPanel, BorderLayout.CENTER);
+        panel.add(buttons, BorderLayout.EAST);
         return panel;
     }
 

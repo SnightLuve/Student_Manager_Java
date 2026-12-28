@@ -16,20 +16,19 @@ import java.awt.BorderLayout;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 /**
  * Quản lý sinh viên. Mọi tài khoản được thêm và sửa, chỉ quản trị được xóa.
  *
- * <p>TODO(Huy) 3.4, 3.5: nhập Excel, xuất Excel.
+ * <p>TODO(Huy) 3.5: xuất Excel.
  */
 public class StudentPanel extends CrudPanel<Student> {
-
-    private static final int MIN_AGE = 17;
-    private static final int MAX_AGE = 100;
 
     private final transient StudentDAO studentDAO = new StudentDAO();
     private final transient ClassRoomDAO classRoomDAO = new ClassRoomDAO();
@@ -73,6 +72,20 @@ public class StudentPanel extends CrudPanel<Student> {
     @Override
     protected List<JComboBox<?>> createFilters() {
         return List.of(cboFilterFaculty, cboFilterClass, cboFilterStatus);
+    }
+
+    /** Nhập từ Excel thêm nhiều sinh viên một lúc nên chỉ dành cho quản trị. */
+    @Override
+    protected List<JButton> createToolButtons() {
+        if (!Session.isAdmin()) {
+            return List.of();
+        }
+        JButton btnImport = UiUtil.button("Nhập Excel", null, 'N');
+        btnImport.addActionListener(e -> {
+            new ImportStudentsDialog(SwingUtilities.getWindowAncestor(this)).setVisible(true);
+            refreshData();
+        });
+        return List.of(btnImport);
     }
 
     @Override
@@ -151,20 +164,15 @@ public class StudentPanel extends CrudPanel<Student> {
     @Override
     protected Student readForm() throws ValidationException {
         Validator v = new Validator();
-        String id = v.code(txtId, "Mã sinh viên", 15);
-        String name = v.text(txtName, "Họ và tên", true, 100);
-        LocalDate birth = v.date(txtBirth, "Ngày sinh", true);
-        if (birth != null) {
-            LocalDate today = LocalDate.now();
-            v.require(!birth.isAfter(today.minusYears(MIN_AGE)) && !birth.isBefore(today.minusYears(MAX_AGE)),
-                    txtBirth, "Ngày sinh không hợp lý, sinh viên phải từ " + MIN_AGE + " đến " + MAX_AGE + " tuổi");
-        }
+        String id = v.code(txtId, "Mã sinh viên", Student.MAX_ID);
+        String name = v.text(txtName, "Họ và tên", true, Student.MAX_NAME);
+        LocalDate birth = v.birthDate(txtBirth, "Ngày sinh");
         String gender = v.choice(cboGender, "giới tính");
         ClassRoom classRoom = v.choice(cboClass, "lớp");
         StudentStatus status = v.choice(cboStatus, "trạng thái");
         String email = v.email(txtEmail, "Email", false);
         String phone = v.phone(txtPhone, "Số điện thoại", false);
-        String address = v.text(txtAddress, "Địa chỉ", false, 200);
+        String address = v.text(txtAddress, "Địa chỉ", false, Student.MAX_ADDRESS);
         v.throwIfInvalid();
         return new Student(id, name, gender, birth, email, phone, address, status, classRoom.classId());
     }

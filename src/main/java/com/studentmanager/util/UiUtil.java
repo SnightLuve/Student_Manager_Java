@@ -159,7 +159,7 @@ public final class UiUtil {
                 return super.getListCellRendererComponent(list, value == null ? allText : value, index, selected, focused);
             }
         });
-        comboBox.setPreferredSize(new Dimension(210, 32));
+        comboBox.setPreferredSize(new Dimension(150, 32));
         return comboBox;
     }
 

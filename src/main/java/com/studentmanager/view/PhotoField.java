@@ -1,5 +1,6 @@
 package com.studentmanager.view;
 
+import com.studentmanager.util.FileDialogs;
 import com.studentmanager.util.ImageUtil;
 import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.UiUtil;
@@ -13,14 +14,13 @@ import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JPanel;
-import javax.swing.filechooser.FileNameExtensionFilter;
 
 /** Ô ảnh trong biểu mẫu: khung xem trước, nút Chọn ảnh và nút bỏ ảnh. Ảnh chỉ được lưu khi bấm Thêm hoặc Sửa. */
 class PhotoField extends JPanel {
@@ -28,7 +28,6 @@ class PhotoField extends JPanel {
     private final JButton btnChoose = UiUtil.button("Chọn ảnh", null, 'A');
     private final JButton btnRemove = UiUtil.button("", "trash-2", (char) 0);
     private final Preview preview = new Preview();
-    private transient JFileChooser chooser;
 
     private byte[] photo;
     private boolean changed;
@@ -76,16 +75,12 @@ class PhotoField extends JPanel {
     }
 
     private void choose() {
-        if (chooser == null) {   // dùng lại để lần sau mở đúng thư mục vừa chọn
-            chooser = new JFileChooser();
-            chooser.setDialogTitle("Chọn ảnh sinh viên");
-            chooser.setFileFilter(new FileNameExtensionFilter("Ảnh JPG, PNG", "jpg", "jpeg", "png"));
-        }
-        if (chooser.showDialog(this, "Chọn") != JFileChooser.APPROVE_OPTION) {
+        File file = FileDialogs.open(this, "Chọn ảnh sinh viên", "Ảnh JPG, PNG", "jpg", "jpeg", "png");
+        if (file == null) {
             return;
         }
         try {
-            change(ImageUtil.readPhoto(chooser.getSelectedFile()));
+            change(ImageUtil.readPhoto(file));
         } catch (IOException e) {
             MessageUtil.error(this, e.getMessage());
         }

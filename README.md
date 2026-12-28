@@ -29,6 +29,7 @@
 |---------------------|---------------------------------------------|
 | Ngôn ngữ lập trình  | Java 17                                     |
 | Giao diện           | Java Swing (+ FlatLaf để giao diện hiện đại) |
+| Đọc, ghi Excel      | Apache POI |
 | Cơ sở dữ liệu       | Microsoft SQL Server 2017+ (Express/Developer đều được) |
 | Kết nối CSDL        | JDBC (`mssql-jdbc` 12.8)                    |
 | Quản lý build       | Maven                                       |
@@ -137,7 +138,7 @@ Student_Manager_Java/
     │   │   ├── CrudPanel.java      # Khung chung của mọi màn hình quản lý
     │   │   ├── FacultyPanel.java   # ⭐ Màn hình mẫu đầy đủ
     │   │   └── ...                 # Màn hình khác: đã xem và tìm kiếm
-    │   └── util/                   # Kết nối, kiểm tra dữ liệu, thông báo, băm mật khẩu, ảnh, giao diện
+    │   └── util/                   # Kết nối, kiểm tra dữ liệu, thông báo, băm mật khẩu, ảnh, Excel, giao diện
     ├── main/resources/images/      # Icon SVG (Lucide, giấy phép ISC)
     └── test/java/                  # Kiểm thử các lớp trong util
 ```
@@ -269,7 +270,7 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 | 3.1 | Thêm, sửa, xóa sinh viên | Bắt buộc | Huy | ✅ |
 | 3.2 | Tìm kiếm nhiều điều kiện | Bắt buộc | Huy | ✅ |
 | 3.3 | Ảnh sinh viên | Mở rộng | Huy | ✅ |
-| 3.4 | Nhập từ Excel | Mở rộng | Huy | 🔲 |
+| 3.4 | Nhập từ Excel | Mở rộng | Huy | ✅ |
 | 3.5 | Xuất Excel | Mở rộng | Huy | 🔲 |
 | 4.1 | Quản lý môn học | Bắt buộc | Sơn | 🟡 |
 | 4.2 | Quản lý học kỳ | Bắt buộc | Sơn | 🟡 |

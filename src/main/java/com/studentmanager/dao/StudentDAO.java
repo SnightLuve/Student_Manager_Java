@@ -14,6 +14,11 @@ import java.util.List;
 /** Truy xuất bảng students. */
 public class StudentDAO {
 
+    private static final String INSERT = """
+            INSERT INTO students (full_name, gender, date_of_birth, email, phone, address, status, class_id,
+                                  student_id, photo)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""";
+
     /**
      * Tìm sinh viên thỏa đồng thời từ khóa và các điều kiện lọc.
      * Điều kiện nào là null thì COALESCE trả về chính cột đó, nên luôn đúng và không lọc gì.
@@ -79,16 +84,33 @@ public class StudentDAO {
 
     /** @param photo ảnh JPG, null nếu không có */
     public void insert(Student student, byte[] photo) throws SQLException {
-        String sql = """
-                INSERT INTO students (full_name, gender, date_of_birth, email, phone, address, status, class_id,
-                                      student_id, photo)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""";
         try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
+             PreparedStatement ps = con.prepareStatement(INSERT)) {
             setParameters(ps, student);
             ps.setString(9, student.studentId());
             ps.setBytes(10, photo);
             ps.executeUpdate();
+        }
+    }
+
+    /** Thêm nhiều sinh viên trong một transaction: một người bị lỗi thì không thêm ai. */
+    public void insertAll(List<Student> students) throws SQLException {
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(INSERT)) {
+            con.setAutoCommit(false);
+            try {
+                for (Student student : students) {
+                    setParameters(ps, student);
+                    ps.setString(9, student.studentId());
+                    ps.setBytes(10, null);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+                con.commit();
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            }
         }
     }
 
