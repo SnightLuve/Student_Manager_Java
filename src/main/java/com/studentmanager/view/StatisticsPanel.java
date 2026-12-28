@@ -4,11 +4,14 @@ import com.studentmanager.dao.FacultyDAO;
 import com.studentmanager.dao.SemesterDAO;
 import com.studentmanager.dao.StatisticsDAO;
 import com.studentmanager.model.Faculty;
+import com.studentmanager.model.ScoreGroup;
 import com.studentmanager.model.Semester;
 import com.studentmanager.model.SemesterGpa;
 import com.studentmanager.model.StatisticsSummary;
 import com.studentmanager.util.UiUtil;
+import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.sql.SQLException;
@@ -19,17 +22,20 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.border.Border;
 
 /**
- * Thống kê: số liệu tổng quan và điểm trung bình học kỳ của từng sinh viên.
- * Ô lọc áp dụng cho cả hai phần, từ khóa chỉ áp dụng cho bảng.
+ * Thống kê: số liệu tổng quan, biểu đồ và điểm trung bình học kỳ của từng sinh viên.
+ * Ô lọc áp dụng cho mọi phần, từ khóa chỉ áp dụng cho bảng.
  *
- * <p>TODO(Huy) 6.2: biểu đồ.
  * <p>TODO(Sơn) 6.3: danh sách cảnh báo học tập.
  */
 public class StatisticsPanel extends CrudPanel<SemesterGpa> {
 
     private static final Locale VIETNAMESE = Locale.forLanguageTag("vi");   // số thập phân dùng dấu phẩy
+
+    private static final Border CARD_BORDER = BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(UiUtil.BORDER), BorderFactory.createEmptyBorder(8, 14, 8, 14));
 
     private final transient StatisticsDAO statisticsDAO = new StatisticsDAO();
     private final transient SemesterDAO semesterDAO = new SemesterDAO();
@@ -42,6 +48,11 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
     private final Card classCard = new Card("Lớp");
     private final Card passCard = new Card("Tỷ lệ đạt môn");
     private final Card averageCard = new Card("Điểm trung bình môn");
+
+    private final JComboBox<ScoreGroup> cboGroup = new JComboBox<>(ScoreGroup.values());
+    private final JLabel lblGrades = new JLabel("Phân bố điểm chữ (số kết quả môn)");
+    private final BarChart averageChart = new BarChart("0.00", 10);
+    private final BarChart gradeChart = new BarChart("0", null);
 
     public StatisticsPanel() {
         super("Thống kê",
@@ -66,7 +77,28 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
         for (Card card : List.of(studentCard, classCard, passCard, averageCard)) {
             panel.add(card);
         }
-        return panel;
+
+        cboGroup.addActionListener(e -> refreshData());
+        cboGroup.setFont(cboGroup.getFont().deriveFont(Font.BOLD));
+        lblGrades.setFont(lblGrades.getFont().deriveFont(Font.BOLD));
+        JPanel charts = new JPanel(new GridLayout(1, 0, 12, 0));
+        charts.add(chartCard(cboGroup, averageChart));
+        charts.add(chartCard(lblGrades, gradeChart));
+
+        JPanel summary = new JPanel(new BorderLayout(0, 12));
+        summary.add(panel, BorderLayout.NORTH);
+        summary.add(charts, BorderLayout.CENTER);
+        return summary;
+    }
+
+    private static JPanel chartCard(JComponent header, BarChart chart) {
+        JPanel card = new JPanel(new BorderLayout(0, 4));
+        card.setBackground(Color.WHITE);
+        card.setBorder(CARD_BORDER);
+        header.setPreferredSize(new Dimension(header.getPreferredSize().width, 30));
+        card.add(header, BorderLayout.NORTH);
+        card.add(chart, BorderLayout.CENTER);
+        return card;
     }
 
     @Override
@@ -76,6 +108,8 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
         String semesterId = semester == null ? null : semester.semesterId();
         String facultyId = faculty == null ? null : faculty.facultyId();
         showSummary(statisticsDAO.summary(semesterId, facultyId));
+        averageChart.show(statisticsDAO.averages((ScoreGroup) cboGroup.getSelectedItem(), semesterId, facultyId));
+        gradeChart.show(statisticsDAO.letterGrades(semesterId, facultyId));
         return statisticsDAO.search(keyword, semesterId, facultyId);
     }
 
@@ -107,8 +141,7 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
         Card(String title) {
             super(new GridLayout(0, 1, 0, 2));
             setBackground(Color.WHITE);
-            setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(UiUtil.BORDER), BorderFactory.createEmptyBorder(8, 14, 8, 14)));
+            setBorder(CARD_BORDER);
             JLabel lblTitle = new JLabel(title);
             lblTitle.setForeground(UiUtil.MUTED);
             lblNote.setForeground(UiUtil.MUTED);

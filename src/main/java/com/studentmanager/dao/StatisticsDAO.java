@@ -1,5 +1,7 @@
 package com.studentmanager.dao;
 
+import com.studentmanager.model.ChartItem;
+import com.studentmanager.model.ScoreGroup;
 import com.studentmanager.model.SemesterGpa;
 import com.studentmanager.model.StatisticsSummary;
 import com.studentmanager.util.DBConnection;
@@ -78,6 +80,61 @@ public class StatisticsDAO {
         }
     }
 
-    // TODO(Huy) 6.2: điểm trung bình theo lớp, phân bố điểm chữ
+    /** Điểm tổng kết trung bình của từng lớp, môn hoặc học kỳ. Nhóm chưa có kết quả thì không có trong danh sách. */
+    public List<ChartItem> averages(ScoreGroup group, String semesterId, String facultyId) throws SQLException {
+        // Tên cột lấy từ danh sách cố định ở đây, không lấy từ người dùng, nên ghép vào SQL vẫn an toàn
+        String columns = switch (group) {
+            case CLASS -> "d.class_id, c.class_name";
+            case SUBJECT -> "d.subject_id, d.subject_name";
+            case SEMESTER -> "d.semester_id, d.semester_name";
+        };
+        String sql = """
+                SELECT %1$s, COUNT(*), CAST(AVG(d.total_score) AS DECIMAL(4,2))
+                FROM vw_score_details d
+                JOIN classes c ON c.class_id = d.class_id
+                WHERE d.total_score IS NOT NULL
+                  AND d.semester_id = COALESCE(?, d.semester_id)
+                  AND d.faculty_id = COALESCE(?, d.faculty_id)
+                GROUP BY %1$s
+                ORDER BY 1""".formatted(columns);
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, semesterId);
+            ps.setString(2, facultyId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<ChartItem> list = new ArrayList<>();
+                while (rs.next()) {
+                    list.add(new ChartItem(rs.getString(1),
+                            rs.getString(2) + " (" + rs.getInt(3) + " kết quả)", rs.getBigDecimal(4)));
+                }
+                return list;
+            }
+        }
+    }
+
+    /** Số kết quả của từng điểm chữ, luôn đủ 5 dòng A, B, C, D, F kể cả khi bằng 0. */
+    public List<ChartItem> letterGrades(String semesterId, String facultyId) throws SQLException {
+        String sql = """
+                SELECT g.letter, COUNT(d.letter_grade)
+                FROM (VALUES ('A'), ('B'), ('C'), ('D'), ('F')) g (letter)
+                LEFT JOIN vw_score_details d ON d.letter_grade = g.letter
+                      AND d.semester_id = COALESCE(?, d.semester_id)
+                      AND d.faculty_id = COALESCE(?, d.faculty_id)
+                GROUP BY g.letter
+                ORDER BY g.letter""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, semesterId);
+            ps.setString(2, facultyId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<ChartItem> list = new ArrayList<>();
+                while (rs.next()) {
+                    list.add(new ChartItem(rs.getString(1), "Điểm " + rs.getString(1), rs.getBigDecimal(2)));
+                }
+                return list;
+            }
+        }
+    }
+
     // TODO(Sơn) 6.3: sinh viên bị cảnh báo (gpa dưới 0,8 ở học kỳ đầu hoặc dưới 1,0 ở các kỳ sau)
 }

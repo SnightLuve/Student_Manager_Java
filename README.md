@@ -30,6 +30,7 @@
 | Ngôn ngữ lập trình  | Java 17                                     |
 | Giao diện           | Java Swing (+ FlatLaf để giao diện hiện đại) |
 | Đọc, ghi Excel      | Apache POI |
+| Biểu đồ             | JFreeChart |
 | Cơ sở dữ liệu       | Microsoft SQL Server 2017+ (Express/Developer đều được) |
 | Kết nối CSDL        | JDBC (`mssql-jdbc` 12.8)                    |
 | Quản lý build       | Maven                                       |
@@ -279,7 +280,7 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 | 5.3 | Tìm và lọc điểm | Bắt buộc | Sơn | 🟡 |
 | 5.4 | In phiếu điểm PDF | Mở rộng | Sơn | 🔲 |
 | 6.1 | Số liệu tổng quan | Mở rộng | Huy | ✅ |
-| 6.2 | Biểu đồ theo lớp, môn, học kỳ | Mở rộng | Huy | 🔲 |
+| 6.2 | Biểu đồ theo lớp, môn, học kỳ | Mở rộng | Huy | ✅ |
 | 6.3 | Cảnh báo học tập | Mở rộng | Sơn | 🔲 |
 
 ### Phím tắt
