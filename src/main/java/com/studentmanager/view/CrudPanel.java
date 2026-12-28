@@ -13,6 +13,7 @@ import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -55,6 +56,7 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
     private boolean refreshing;
     private JComponent form;
     private transient T current;                              // bản ghi đang ở trên biểu mẫu, null nếu đang nhập mới
+    private boolean currentHidden;                            // dòng của bản ghi đó đang bị từ khóa hoặc ô lọc ẩn đi
     private transient List<Object> savedValues = List.of();   // nội dung biểu mẫu khi vừa mở bản ghi đó
 
     protected CrudPanel(String title, String... columns) {
@@ -197,9 +199,7 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         add(top, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
         add(lblCount, BorderLayout.SOUTH);
-        if (form != null) {
-            onSelectionChanged();
-        }
+        updateButtons();
     }
 
     private JPanel createButtons() {
@@ -327,13 +327,18 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         return values;
     }
 
-    /** Đánh dấu lại dòng đang sửa dở sau khi tải lại bảng. Dòng có thể đã bị ô lọc ẩn đi. */
+    /**
+     * Đánh dấu lại dòng đang sửa dở sau khi tải lại bảng. Nếu dòng bị lọc ẩn đi thì vẫn giữ biểu mẫu
+     * nhưng khóa các nút, để không sửa hay xóa nhầm một bản ghi không nhìn thấy.
+     */
     private void reselectCurrent() {
         int index = rows.items.indexOf(current);
         if (index >= 0) {
             int row = table.convertRowIndexToView(index);
             table.setRowSelectionInterval(row, row);
         }
+        currentHidden = index < 0 && isFiltering();
+        updateButtons();
     }
 
     /** Các dòng đang hiện trong bảng, đúng thứ tự người dùng đang sắp xếp. */
@@ -349,41 +354,49 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         int row = table.getSelectedRow();
         // Bảng có thể đang được sắp xếp nên phải đổi sang chỉ số thật
         T item = row < 0 ? null : rows.items.get(table.convertRowIndexToModel(row));
-        if (item == null || !item.equals(current)) {   // sắp xếp cột cũng phát sự kiện này, khi đó giữ phần đang sửa
+        if (!Objects.equals(item, current)) {   // sắp xếp cột cũng phát sự kiện này, khi đó giữ phần đang sửa
             setCurrent(item);
         }
     }
 
     private void setCurrent(T item) {
         current = item;
-        if (btnUpdate != null) {
-            // Biểu mẫu đang chứa bản ghi có sẵn thì không cho Thêm, tránh thêm trùng mã
-            btnAdd.setEnabled(item == null && canEdit());
-            btnUpdate.setEnabled(item != null && canEdit());
-            btnDelete.setEnabled(item != null && canDelete());
-            rowButtons.forEach(button -> button.setEnabled(item != null));
-            lblHint.setText(hint(item));
-        }
+        currentHidden = false;
+        updateButtons();
+        clearForm();
         if (item != null) {
-            clearForm();
             fillForm(item);
             savedValues = currentValues();
         }
     }
 
-    private String hint(T item) {
+    private void updateButtons() {
+        if (btnUpdate != null) {
+            boolean usable = current != null && !currentHidden;
+            // Biểu mẫu đang chứa bản ghi có sẵn thì không cho Thêm, tránh thêm trùng mã
+            btnAdd.setEnabled(current == null && canEdit());
+            btnUpdate.setEnabled(usable && canEdit());
+            btnDelete.setEnabled(usable && canDelete());
+            rowButtons.forEach(button -> button.setEnabled(usable));
+            lblHint.setText(hint());
+        }
+    }
+
+    private String hint() {
         if (!canEdit()) {
             return "Tài khoản này chỉ được xem.";
         }
-        return item == null
+        if (currentHidden) {
+            return current + " đang sửa dở nhưng bị lọc ẩn. Bỏ lọc để sửa tiếp, hoặc bấm Làm mới.";
+        }
+        return current == null
                 ? "Nhập thông tin rồi bấm Thêm, hoặc chọn một dòng để " + (canDelete() ? "sửa, xóa." : "sửa.")
-                : "Đang chọn " + item + ". Muốn thêm mới, bấm Làm mới.";
+                : "Đang chọn " + current + ". Muốn thêm mới, bấm Làm mới.";
     }
 
     private void resetForm() {
         table.clearSelection();
         setCurrent(null);
-        clearForm();
     }
 
     private void save(boolean isNew) {

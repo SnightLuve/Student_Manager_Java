@@ -20,12 +20,14 @@ import java.util.List;
  */
 public class BackupDAO {
 
+    /** Mã SQL Server dành cho lỗi tự đặt. MessageUtil hiện nguyên văn thông báo của lỗi này. */
+    private static final int CUSTOM_ERROR = 50000;
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
     /** Các bản sao lưu của CSDL này mà file vẫn còn, mới nhất trước. */
     public List<Backup> findAll() throws SQLException {
         String sql = """
-                SELECT s.backup_finish_date, f.physical_device_name, s.backup_size, s.description
+                SELECT s.backup_set_uuid, s.backup_finish_date, f.physical_device_name, s.backup_size, s.description
                 FROM msdb.dbo.backupset s
                 JOIN msdb.dbo.backupmediafamily f ON f.media_set_id = s.media_set_id
                 CROSS APPLY sys.dm_os_file_exists(f.physical_device_name) e
@@ -36,21 +38,26 @@ public class BackupDAO {
              ResultSet rs = ps.executeQuery()) {
             List<Backup> list = new ArrayList<>();
             while (rs.next()) {
-                list.add(new Backup(rs.getObject("backup_finish_date", LocalDateTime.class),
+                list.add(new Backup(rs.getString("backup_set_uuid"),
+                        rs.getObject("backup_finish_date", LocalDateTime.class),
                         rs.getString("physical_device_name"), rs.getLong("backup_size"), rs.getString("description")));
             }
             return list;
         }
     }
 
-    /** Sao lưu toàn bộ CSDL ra một file mới có tên theo thời gian. */
-    public void backup(String note) throws SQLException {
+    /**
+     * Sao lưu toàn bộ CSDL ra một file mới có tên theo thời gian.
+     *
+     * @return tên file
+     */
+    public String backup(String note) throws SQLException {
         try (Connection con = DBConnection.getConnection()) {
-            backup(con, note);
+            return backup(con, note);
         }
     }
 
-    private void backup(Connection con, String note) throws SQLException {
+    private String backup(Connection con, String note) throws SQLException {
         String database = con.getCatalog();
         // Chỉ ghi tên file, SQL Server tự đặt vào thư mục sao lưu mặc định
         String file = database + "_" + LocalDateTime.now().format(FILE_TIME) + ".bak";
@@ -60,6 +67,7 @@ public class BackupDAO {
             ps.setNString(2, note);
             run(ps);
         }
+        return file;
     }
 
     /**
@@ -69,19 +77,23 @@ public class BackupDAO {
         try (Connection con = DBConnection.getConnection()) {
             String database = quote(con.getCatalog());
             // Kiểm tra file trước khi đụng đến CSDL
-            try (PreparedStatement ps = con.prepareStatement("RESTORE VERIFYONLY FROM DISK = ? WITH CHECKSUM")) {
+            int position = findPosition(con, backup);
+            try (PreparedStatement ps = con.prepareStatement("RESTORE VERIFYONLY FROM DISK = ? WITH FILE = ?")) {
                 ps.setNString(1, backup.path());
+                ps.setInt(2, position);
                 run(ps);
             }
             backup(con, "Tự động, trước khi phục hồi");
 
             con.setCatalog("master");   // không thể phục hồi CSDL mà kết nối này đang dùng
             try (Statement st = con.createStatement();
-                 PreparedStatement ps = con.prepareStatement("RESTORE DATABASE " + database + " FROM DISK = ? WITH REPLACE")) {
+                 PreparedStatement ps = con.prepareStatement(
+                         "RESTORE DATABASE " + database + " FROM DISK = ? WITH FILE = ?, REPLACE")) {
                 // Ngắt mọi kết nối khác, vì RESTORE cần CSDL không có ai dùng
                 st.execute("ALTER DATABASE " + database + " SET OFFLINE WITH ROLLBACK IMMEDIATE");
                 try {
                     ps.setNString(1, backup.path());
+                    ps.setInt(2, position);
                     run(ps);
                 } catch (SQLException e) {
                     bringOnline(st, database, e);
@@ -89,6 +101,24 @@ public class BackupDAO {
                 }
             }
         }
+    }
+
+    /**
+     * Vị trí của bản sao lưu trong file, tính từ 1. Không chỉ rõ vị trí thì RESTORE luôn lấy bản đầu tiên.
+     * Đọc từ chính file đó, vì file có thể đã bị ghi đè sau khi được ghi vào lịch sử sao lưu.
+     */
+    private static int findPosition(Connection con, Backup backup) throws SQLException {
+        try (PreparedStatement ps = con.prepareStatement("RESTORE HEADERONLY FROM DISK = ?")) {
+            ps.setNString(1, backup.path());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    if (backup.id().equals(rs.getString("BackupSetGUID"))) {
+                        return rs.getInt("Position");
+                    }
+                }
+            }
+        }
+        throw new SQLException("File sao lưu này đã bị ghi đè bằng bản khác nên không còn bản đã chọn.", null, CUSTOM_ERROR);
     }
 
     /** Phục hồi bị lỗi thì mở lại CSDL cũ. Nếu cũng không mở được thì ghi kèm vào lỗi ban đầu. */

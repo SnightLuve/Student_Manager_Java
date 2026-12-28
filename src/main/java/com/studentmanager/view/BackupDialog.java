@@ -10,7 +10,9 @@ import java.awt.Window;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -87,13 +89,13 @@ class BackupDialog extends JDialog {
     }
 
     private void loadBackups() {
-        runInBackground("Đang đọc danh sách sao lưu…", () -> { }, () -> { }, () -> { });
+        runInBackground("Đang đọc danh sách sao lưu…", backupDAO::findAll, this::showBackups, () -> { });
     }
 
     private void backup() {
-        runInBackground("Đang sao lưu…", () -> backupDAO.backup("Sao lưu thủ công"), () -> {
-            table.setRowSelectionInterval(0, 0);
-            MessageUtil.info(this, "Đã sao lưu ra file:\n" + backups.get(0).path());
+        runInBackground("Đang sao lưu…", () -> backupDAO.backup("Sao lưu thủ công"), file -> {
+            MessageUtil.info(this, "Đã sao lưu ra file " + file + "\ntrong thư mục sao lưu của SQL Server.");
+            loadBackups();
         }, () -> { });
     }
 
@@ -108,39 +110,36 @@ class BackupDialog extends JDialog {
         if (answer != 0) {
             return;
         }
-        runInBackground("Đang phục hồi…", () -> backupDAO.restore(backup), () -> {
+        runInBackground("Đang phục hồi…", () -> {
+            backupDAO.restore(backup);
+            return null;
+        }, result -> {
             MessageUtil.info(this, "Đã phục hồi dữ liệu. Hãy đăng nhập lại.");
             dispose();
             afterRestore.run();
         }, this::loadBackups);   // bản sao lưu tự động có thể đã được tạo trước khi bị lỗi
     }
 
-    /** Một lệnh gọi CSDL. */
-    private interface Task {
-        void run() throws SQLException;
-    }
-
     /**
-     * Chạy lệnh ở luồng nền để cửa sổ không bị treo, rồi tải lại danh sách.
+     * Chạy lệnh gọi CSDL ở luồng nền để cửa sổ không bị treo.
      *
-     * @param afterSuccess chạy trên luồng giao diện, chỉ khi lệnh thành công
+     * @param afterSuccess nhận kết quả và chạy trên luồng giao diện, chỉ khi lệnh thành công
      * @param afterFailure chạy trên luồng giao diện, sau khi đã báo lỗi
      */
-    private void runInBackground(String status, Task task, Runnable afterSuccess, Runnable afterFailure) {
+    private <R> void runInBackground(String status, Callable<R> task, Consumer<R> afterSuccess, Runnable afterFailure) {
         setBusy(true, status);
-        new SwingWorker<List<Backup>, Void>() {
+        new SwingWorker<R, Void>() {
             @Override
-            protected List<Backup> doInBackground() throws SQLException {
-                task.run();
-                return backupDAO.findAll();
+            protected R doInBackground() throws Exception {
+                return task.call();
             }
 
             @Override
             protected void done() {
                 try {
-                    showBackups(get());
-                    setBusy(false, backups.isEmpty() ? "Chưa có bản sao lưu nào." : "Có " + backups.size() + " bản sao lưu.");
-                    afterSuccess.run();
+                    R result = get();
+                    setBusy(false, " ");
+                    afterSuccess.accept(result);
                 } catch (ExecutionException e) {
                     setBusy(false, " ");
                     if (e.getCause() instanceof SQLException sqlException) {
@@ -164,6 +163,7 @@ class BackupDialog extends JDialog {
                     String.format("%.1f MB", b.size() / 1024.0 / 1024.0).replace('.', ','), b.note()});
         }
         UiUtil.fitColumns(table);
+        lblStatus.setText(backups.isEmpty() ? "Chưa có bản sao lưu nào." : "Có " + backups.size() + " bản sao lưu.");
     }
 
     /** Đang chạy thì khóa các nút và không cho đóng cửa sổ. */

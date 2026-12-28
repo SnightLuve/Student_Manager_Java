@@ -101,9 +101,9 @@ class BarChart extends ChartPanel {
         setPreferredSize(new Dimension(300, 190));
     }
 
+    /** @param newItems rỗng thì hiện "Chưa có kết quả nào". Cột có giá trị 0 vẫn được hiện. */
     void show(List<ChartItem> newItems) {
-        // Mọi cột đều bằng 0 thì coi như chưa có dữ liệu
-        items = newItems.stream().allMatch(item -> item.value().signum() == 0) ? List.of() : newItems;
+        items = newItems;
         dataset.clear();
         for (ChartItem item : items) {
             dataset.addValue(item.value(), "", item.label());

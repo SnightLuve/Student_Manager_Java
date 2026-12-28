@@ -107,9 +107,10 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
         Faculty faculty = (Faculty) cboFaculty.getSelectedItem();
         String semesterId = semester == null ? null : semester.semesterId();
         String facultyId = faculty == null ? null : faculty.facultyId();
-        showSummary(statisticsDAO.summary(semesterId, facultyId));
+        StatisticsSummary summary = statisticsDAO.summary(semesterId, facultyId);
+        showSummary(summary);
         averageChart.show(statisticsDAO.averages((ScoreGroup) cboGroup.getSelectedItem(), semesterId, facultyId));
-        gradeChart.show(statisticsDAO.letterGrades(semesterId, facultyId));
+        gradeChart.show(summary.results() == 0 ? List.of() : statisticsDAO.letterGrades(semesterId, facultyId));
         return statisticsDAO.search(keyword, semesterId, facultyId);
     }
 

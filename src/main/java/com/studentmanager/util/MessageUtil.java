@@ -97,6 +97,8 @@ public final class MessageUtil {
                 return "Tài khoản SQL Server trong db.properties không có quyền sao lưu hoặc phục hồi.";
             case 3201, 3241, 3189, 3183:
                 return "SQL Server không đọc hoặc ghi được file sao lưu, file có thể đã hỏng hoặc bị xóa.";
+            case 50000:
+                return detail;
             case 18456:
                 return "Sai tài khoản hoặc mật khẩu SQL Server trong file db.properties.";
             case 4060:
