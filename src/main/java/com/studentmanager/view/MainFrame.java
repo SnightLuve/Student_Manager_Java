@@ -67,7 +67,10 @@ public class MainFrame extends JFrame {
         JMenu mnuSystem = new JMenu("Hệ thống");
         mnuSystem.add(menuItem("Tải lại dữ liệu", "F5", this::refreshCurrentTab));
         // TODO(Sơn) 1.2: thêm mục Đổi mật khẩu
-        // TODO(Huy) 1.5: thêm mục Sao lưu, Phục hồi (chỉ quản trị)
+        if (Session.isAdmin()) {
+            mnuSystem.add(menuItem("Sao lưu và phục hồi", "ctrl B",
+                    () -> new BackupDialog(this, this::logout).setVisible(true)));
+        }
         mnuSystem.addSeparator();
         mnuSystem.add(menuItem("Đăng xuất", "ctrl L", this::logout));
         mnuSystem.add(menuItem("Thoát", "ctrl Q", this::exit));

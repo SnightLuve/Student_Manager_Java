@@ -93,6 +93,10 @@ public final class MessageUtil {
                         : "Dữ liệu không thỏa ràng buộc của cơ sở dữ liệu.";
             case 2628, 8152:
                 return "Có dữ liệu dài quá quy định.";
+            case 262, 3110:
+                return "Tài khoản SQL Server trong db.properties không có quyền sao lưu hoặc phục hồi.";
+            case 3201, 3241, 3189, 3183:
+                return "SQL Server không đọc hoặc ghi được file sao lưu, file có thể đã hỏng hoặc bị xóa.";
             case 18456:
                 return "Sai tài khoản hoặc mật khẩu SQL Server trong file db.properties.";
             case 4060:

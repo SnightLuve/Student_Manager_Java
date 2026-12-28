@@ -4,7 +4,7 @@
 
 Ứng dụng giúp phòng giáo vụ quản lý **khoa, lớp, sinh viên, môn học, học kỳ và điểm**.
 
-> **Trạng thái:** khung project. Đăng nhập, màn hình Khoa, Lớp và Sinh viên đã đủ chức năng; các màn hình khác mới xem và tìm kiếm. Xem mục [Chức năng](#-chức-năng).
+> **Trạng thái:** phần của Huy (Khoa, Lớp, Sinh viên, Excel, Thống kê, Sao lưu) đã đủ chức năng; Môn học, Học kỳ, Điểm, Tài khoản mới xem và tìm kiếm. Xem mục [Chức năng](#-chức-năng).
 
 ---
 
@@ -264,7 +264,7 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 | 1.2 | Đổi mật khẩu | Mở rộng | Sơn | 🔲 |
 | 1.3 | Quản lý tài khoản, phân quyền | Mở rộng | Sơn | 🟡 |
 | 1.4 | Nhật ký thao tác | Mở rộng | Sơn | 🔲 |
-| 1.5 | Sao lưu, phục hồi CSDL | Mở rộng | Huy | 🔲 |
+| 1.5 | Sao lưu, phục hồi CSDL | Mở rộng | Huy | ✅ |
 | 2.1 | Quản lý khoa | Bắt buộc | Huy | ✅ |
 | 2.2 | Quản lý lớp | Bắt buộc | Huy | ✅ |
 | 2.3 | Xem sinh viên theo lớp | Bắt buộc | Huy | ✅ |
