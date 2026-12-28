@@ -10,6 +10,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Image;
 import java.awt.Insets;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Function;
@@ -191,6 +192,15 @@ public final class UiUtil {
         DefaultTableCellRenderer right = new DefaultTableCellRenderer();
         right.setHorizontalAlignment(SwingConstants.RIGHT);
         table.setDefaultRenderer(Number.class, right);
+        // Điểm hiện với dấu phẩy thập phân theo cách viết tiếng Việt
+        DefaultTableCellRenderer decimal = new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                setText(value == null ? "" : ((BigDecimal) value).toPlainString().replace('.', ','));
+            }
+        };
+        decimal.setHorizontalAlignment(SwingConstants.RIGHT);
+        table.setDefaultRenderer(BigDecimal.class, decimal);
         // Ô chứa LocalDate hiện dạng dd/MM/yyyy nhưng vẫn sắp xếp đúng theo ngày
         table.setDefaultRenderer(LocalDate.class, new DefaultTableCellRenderer() {
             @Override

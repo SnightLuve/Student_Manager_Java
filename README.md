@@ -278,7 +278,7 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 | 5.2 | Tính điểm tổng kết, điểm chữ | Bắt buộc | Sơn | ✅ |
 | 5.3 | Tìm và lọc điểm | Bắt buộc | Sơn | 🟡 |
 | 5.4 | In phiếu điểm PDF | Mở rộng | Sơn | 🔲 |
-| 6.1 | Số liệu tổng quan | Mở rộng | Huy | 🔲 |
+| 6.1 | Số liệu tổng quan | Mở rộng | Huy | ✅ |
 | 6.2 | Biểu đồ theo lớp, môn, học kỳ | Mở rộng | Huy | 🔲 |
 | 6.3 | Cảnh báo học tập | Mở rộng | Sơn | 🔲 |
 

@@ -75,6 +75,11 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         return List.of();
     }
 
+    /** Phần số liệu nằm ngay trên bảng, chỉ dùng cho màn hình không có biểu mẫu. */
+    protected JComponent createSummary() {
+        return null;
+    }
+
     // ----- Biểu mẫu: ghi đè khi màn hình có thêm, sửa, xóa -----
 
     /** @return biểu mẫu nhập liệu, hoặc null nếu màn hình chỉ xem */
@@ -156,13 +161,22 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
             top.add(card, BorderLayout.CENTER);
             toolbar.add(createButtons(), BorderLayout.WEST);
         }
-        toolbar.add(createSearchBar(), form != null ? BorderLayout.EAST : BorderLayout.WEST);
+        toolbar.add(createSearchBar(), BorderLayout.EAST);
         filters = createFilters();
         List<JButton> toolButtons = createToolButtons();
         if (!filters.isEmpty() || !toolButtons.isEmpty()) {
-            toolbar.add(createFilterBar(toolButtons), BorderLayout.SOUTH);
+            // Không có biểu mẫu thì cũng không có nút Thêm, Sửa, Xóa, nên ô lọc nằm cùng hàng với ô tìm kiếm
+            toolbar.add(createFilterBar(toolButtons), form != null ? BorderLayout.SOUTH : BorderLayout.CENTER);
         }
-        top.add(toolbar, BorderLayout.SOUTH);
+        if (form != null) {
+            top.add(toolbar, BorderLayout.SOUTH);
+        } else {
+            top.add(toolbar, BorderLayout.CENTER);
+            JComponent summary = createSummary();
+            if (summary != null) {
+                top.add(summary, BorderLayout.SOUTH);
+            }
+        }
 
         UiUtil.setupTable(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -230,7 +244,7 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         toolButtons.forEach(buttons::add);
 
         JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 0));
+        panel.setBorder(BorderFactory.createEmptyBorder(btnAdd != null ? 8 : 0, 8, 0, 0));
         panel.add(filterPanel, BorderLayout.CENTER);
         panel.add(buttons, BorderLayout.EAST);
         return panel;
