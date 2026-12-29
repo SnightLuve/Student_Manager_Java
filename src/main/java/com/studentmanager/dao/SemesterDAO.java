@@ -9,6 +9,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** Truy xuất bảng semesters. */
 public class SemesterDAO {
@@ -25,12 +26,34 @@ public class SemesterDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 List<Semester> list = new ArrayList<>();
                 while (rs.next()) {
-                    list.add(new Semester(rs.getString("semester_id"), rs.getString("semester_name"),
-                            rs.getObject("start_date", LocalDate.class), rs.getObject("end_date", LocalDate.class)));
+                    list.add(map(rs));
                 }
                 return list;
             }
         }
+    }
+
+    /** Học kỳ khác có thời gian giao với học kỳ này, dù chỉ một ngày. Rỗng nếu không có. */
+    public Optional<Semester> findOverlap(Semester semester) throws SQLException {
+        String sql = """
+                SELECT TOP 1 semester_id, semester_name, start_date, end_date
+                FROM semesters
+                WHERE semester_id <> ? AND start_date <= ? AND end_date >= ?
+                ORDER BY start_date""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, semester.semesterId());
+            ps.setObject(2, semester.endDate());
+            ps.setObject(3, semester.startDate());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(map(rs)) : Optional.empty();
+            }
+        }
+    }
+
+    private Semester map(ResultSet rs) throws SQLException {
+        return new Semester(rs.getString("semester_id"), rs.getString("semester_name"),
+                rs.getObject("start_date", LocalDate.class), rs.getObject("end_date", LocalDate.class));
     }
 
     public void insert(Semester semester) throws SQLException {

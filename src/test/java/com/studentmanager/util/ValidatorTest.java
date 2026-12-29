@@ -62,6 +62,27 @@ class ValidatorTest {
     }
 
     @Test
+    void hoTenChiGomChuCai() {
+        assertEquals("Trần Thị O'Neil", v.personName(field("  Trần  Thị O'Neil "), "Họ tên", 100));
+        assertEquals("Y-Blốp Êban", v.personName(field("Y-Blốp Êban"), "Họ tên", 100));
+        assertDoesNotThrow(v::throwIfInvalid);
+        for (String wrong : new String[] {"", "12345 @#", "An 2", "<b>An</b>", "-"}) {
+            assertNull(v.personName(field(wrong), "Họ tên", 100));
+        }
+        assertEquals(5, v.getErrors().size());
+    }
+
+    @Test
+    void khoangTrangThuaVaSoCoDau() {
+        assertEquals("Môn A", v.text(field(" Môn \u00A0 A "), "Tên", true, 100));
+        assertEquals(5, v.integer(field("5"), "Tín chỉ", 1, 10));
+        assertDoesNotThrow(v::throwIfInvalid);
+        assertNull(v.integer(field("+5"), "Tín chỉ", 1, 10));
+        assertNull(v.newPassword(new JPasswordField("      "), "Mật khẩu"));
+        assertEquals(2, v.getErrors().size());
+    }
+
+    @Test
     void tenDangNhapVaMatKhau() {
         assertEquals("an.nguyen", v.username(field(" an.nguyen "), "Tên đăng nhập"));
         assertArrayEquals(" mk 123".toCharArray(), v.newPassword(new JPasswordField(" mk 123"), "Mật khẩu"));

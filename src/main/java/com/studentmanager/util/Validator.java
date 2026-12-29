@@ -38,6 +38,8 @@ public final class Validator {
     private static final Pattern CODE = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}");
     private static final Pattern PHONE = Pattern.compile("0\\d{9}");
+    private static final Pattern PERSON_NAME = Pattern.compile("\\p{L}[\\p{L}\\p{M} .'’-]*");
+    private static final Pattern SPACES = Pattern.compile("[\\s\\u00A0]+");
 
     private final List<String> errors = new ArrayList<>();
 
@@ -52,13 +54,23 @@ public final class Validator {
         return value == null ? null : value.toUpperCase();
     }
 
+    /** Bỏ khoảng trắng thừa ở hai đầu và ở giữa, để "Môn  A" và "Môn A" không thành hai tên khác nhau. */
     public String text(String input, String label, boolean required, int maxLength) {
-        String value = input.trim();
+        String value = SPACES.matcher(input).replaceAll(" ").trim();
         if (value.isEmpty()) {
             return required ? fail(label + " không được để trống") : null;
         }
         if (value.length() > maxLength) {
             return fail(label + " dài tối đa " + maxLength + " ký tự");
+        }
+        return value;
+    }
+
+    /** Họ tên người: bắt buộc, chỉ gồm chữ cái (có dấu hoặc không), khoảng trắng và các dấu . ' - */
+    public String personName(String input, String label, int maxLength) {
+        String value = text(input, label, true, maxLength);
+        if (value != null && !PERSON_NAME.matcher(value).matches()) {
+            return fail(label + " chỉ gồm chữ cái, khoảng trắng và các dấu . ' -");
         }
         return value;
     }
@@ -121,18 +133,23 @@ public final class Validator {
     }
 
     /**
-     * Mật khẩu mới: 6–64 ký tự. Không cắt khoảng trắng ở hai đầu vì đó cũng là một phần của mật khẩu.
+     * Mật khẩu mới: 6–64 ký tự, không được toàn khoảng trắng.
+     * Không cắt khoảng trắng ở hai đầu vì đó cũng là một phần của mật khẩu.
      *
      * @return mảng ký tự để nơi gọi xóa khỏi bộ nhớ sau khi dùng, null nếu không hợp lệ
      */
     public char[] newPassword(JPasswordField field, String label) {
         return check(field, () -> {
             char[] value = field.getPassword();
-            if (value.length >= MIN_PASSWORD && value.length <= MAX_PASSWORD) {
+            boolean blank = value.length > 0;
+            for (char c : value) {
+                blank &= Character.isWhitespace(c) || Character.isSpaceChar(c);
+            }
+            if (!blank && value.length >= MIN_PASSWORD && value.length <= MAX_PASSWORD) {
                 return value;
             }
             Arrays.fill(value, '\0');
-            return fail(value.length == 0 ? label + " không được để trống"
+            return fail(blank ? label + " không được chỉ gồm khoảng trắng" : value.length == 0 ? label + " không được để trống"
                     : label + " phải có từ " + MIN_PASSWORD + " đến " + MAX_PASSWORD + " ký tự");
         });
     }
@@ -143,6 +160,10 @@ public final class Validator {
 
     public String text(JTextComponent field, String label, boolean required, int maxLength) {
         return check(field, () -> text(field.getText(), label, required, maxLength));
+    }
+
+    public String personName(JTextComponent field, String label, int maxLength) {
+        return check(field, () -> personName(field.getText(), label, maxLength));
     }
 
     public String email(JTextComponent field, String label, boolean required) {
@@ -175,13 +196,11 @@ public final class Validator {
         if (value == null) {
             return null;
         }
-        try {
+        if (value.matches("\\d{1,9}")) {   // không nhận "+5", tối đa 9 chữ số nên không tràn kiểu int
             int number = Integer.parseInt(value);
             if (number >= min && number <= max) {
                 return number;
             }
-        } catch (NumberFormatException e) {
-            // Báo cùng một lỗi với trường hợp ngoài khoảng ở bên dưới
         }
         return fail(field, label + " phải là số nguyên từ " + min + " đến " + max);
     }

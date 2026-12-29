@@ -27,6 +27,9 @@ final class TranscriptExporter {
      */
     static void export(Component parent, String studentId, String semesterId, String preparedBy) {
         try {
+            if (SessionCheck.expired(parent)) {
+                return;
+            }
             Optional<Transcript> transcript = new ScoreDAO().findTranscript(studentId, semesterId);
             if (transcript.isEmpty() || transcript.get().scores().isEmpty()) {
                 MessageUtil.warning(parent, "Chưa có điểm nào trong cơ sở dữ liệu để đưa vào phiếu điểm.");

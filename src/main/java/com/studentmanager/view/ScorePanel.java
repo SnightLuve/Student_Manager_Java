@@ -9,6 +9,7 @@ import com.studentmanager.model.ClassRoom;
 import com.studentmanager.model.Score;
 import com.studentmanager.model.Semester;
 import com.studentmanager.model.Student;
+import com.studentmanager.model.StudentStatus;
 import com.studentmanager.model.Subject;
 import com.studentmanager.util.Session;
 import com.studentmanager.util.UiUtil;
@@ -16,6 +17,7 @@ import com.studentmanager.util.ValidationException;
 import com.studentmanager.util.Validator;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +53,7 @@ public class ScorePanel extends CrudPanel<Score> {
     private final JComboBox<Semester> cboFilterSemester = UiUtil.filterCombo("Tất cả học kỳ");
 
     private final transient Map<String, Student> students = new HashMap<>();
+    private final transient Map<String, Integer> courseYears = new HashMap<>();   // năm nhập học của từng lớp
     private String lastSubjectId;    // môn và học kỳ ở ô lọc trong lần tải trước
     private String lastSemesterId;
 
@@ -73,7 +76,10 @@ public class ScorePanel extends CrudPanel<Score> {
         List<Semester> semesters = semesterDAO.search("");
         UiUtil.setItems(cboSubject, subjects, Subject::subjectId);
         UiUtil.setItems(cboSemester, semesters, Semester::semesterId);
-        UiUtil.setItems(cboFilterClass, classRoomDAO.search(""), ClassRoom::classId);
+        List<ClassRoom> classes = classRoomDAO.search("");
+        courseYears.clear();
+        classes.forEach(c -> courseYears.put(c.classId(), c.courseYear()));
+        UiUtil.setItems(cboFilterClass, classes, ClassRoom::classId);
         UiUtil.setItems(cboFilterSubject, subjects, Subject::subjectId);
         UiUtil.setItems(cboFilterSemester, semesters, Semester::semesterId);
     }
@@ -240,6 +246,25 @@ public class ScorePanel extends CrudPanel<Score> {
         return new Score(student.studentId(), student.fullName(), student.classId(),
                 subject.subjectId(), subject.subjectName(), subject.credits(),
                 semester.semesterId(), semester.semesterName(), attendance, midterm, finalScore, null, null, null);
+    }
+
+    /** Chỉ hỏi lại chứ không chặn, vì có khi phải nhập bù điểm cũ. Sửa dòng điểm đã có thì không hỏi. */
+    @Override
+    protected String saveWarning(Score before, Score after) {
+        if (before != null) {
+            return null;
+        }
+        List<String> warnings = new ArrayList<>();
+        StudentStatus status = findStudent().status();
+        if (status == StudentStatus.DROPPED || status == StudentStatus.GRADUATED) {
+            warnings.add("Sinh viên " + after.fullName() + " đang ở trạng thái: " + status + ".");
+        }
+        Semester semester = cboSemester.getItemAt(cboSemester.getSelectedIndex());
+        Integer courseYear = courseYears.get(after.classId());
+        if (courseYear != null && semester.startDate().getYear() < courseYear) {
+            warnings.add(semester + " bắt đầu trước năm nhập học của lớp " + after.classId() + " (" + courseYear + ").");
+        }
+        return warnings.isEmpty() ? null : String.join("\n", warnings) + "\nVẫn lưu điểm?";
     }
 
     @Override

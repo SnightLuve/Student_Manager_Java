@@ -188,7 +188,7 @@ public final class StudentExcel {
             Validator v = new Validator();
             String id = v.code(cells.get(ID), ID, Student.MAX_ID);
             checkDuplicate(v, ID, id, line, existingIds, idLines);
-            String name = v.text(cells.get(NAME), NAME, true, Student.MAX_NAME);
+            String name = v.personName(cells.get(NAME), NAME, Student.MAX_NAME);
             LocalDate birth = v.birthDate(cells.get(BIRTH), BIRTH);
             String gender = GENDERS.stream().filter(cells.get(GENDER)::equalsIgnoreCase).findFirst()
                     .orElseGet(() -> v.fail(GENDER + " phải là Nam, Nữ hoặc Khác"));

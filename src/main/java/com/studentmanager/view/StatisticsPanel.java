@@ -9,6 +9,7 @@ import com.studentmanager.model.ScoreGroup;
 import com.studentmanager.model.Semester;
 import com.studentmanager.model.SemesterGpa;
 import com.studentmanager.model.StatisticsSummary;
+import com.studentmanager.util.Session;
 import com.studentmanager.util.UiUtil;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -79,6 +80,9 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
 
     private void showWarnings() {
         refreshData();   // để danh sách không cũ hơn dữ liệu đang có
+        if (Session.getCurrentUser() == null) {
+            return;   // tài khoản vừa bị khóa, refreshData đã quay về màn hình đăng nhập
+        }
         Object semester = cboSemester.getSelectedItem();
         Object faculty = cboFaculty.getSelectedItem();
         new AcademicWarningDialog(SwingUtilities.getWindowAncestor(this),

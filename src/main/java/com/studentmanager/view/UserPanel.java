@@ -166,6 +166,14 @@ public class UserPanel extends CrudPanel<User> {
 
     private void toggleActive() {
         User user = selectedItem();
+        try {
+            if (SessionCheck.expired(this)) {
+                return;
+            }
+        } catch (SQLException e) {
+            MessageUtil.dbError(this, e);
+            return;
+        }
         if (isCurrentUser(user)) {
             MessageUtil.warning(this, "Không thể tự khóa tài khoản đang đăng nhập.");
             return;

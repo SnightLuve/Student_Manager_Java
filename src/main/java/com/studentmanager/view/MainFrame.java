@@ -1,6 +1,7 @@
 package com.studentmanager.view;
 
 import com.studentmanager.model.LogAction;
+import com.studentmanager.model.User;
 import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.Session;
 import com.studentmanager.util.UiUtil;
@@ -114,11 +115,13 @@ public class MainFrame extends JFrame {
     }
 
     private void refreshCurrentTab() {
-        // Quản trị có thể vừa sửa họ tên của chính mình ở màn hình Tài khoản
-        lblUser.setText("Đăng nhập: " + Session.getCurrentUser().fullName()
-                + " (" + Session.getCurrentUser().role() + ")");
         if (tabs.getSelectedComponent() instanceof Refreshable panel) {
             panel.refreshData();
+        }
+        User user = Session.getCurrentUser();
+        if (user != null) {   // null nếu tài khoản vừa bị khóa và đã quay về màn hình đăng nhập
+            // Đặt sau khi tải lại, vì họ tên có thể vừa được sửa
+            lblUser.setText("Đăng nhập: " + user.fullName() + " (" + user.role() + ")");
         }
     }
 
@@ -128,7 +131,7 @@ public class MainFrame extends JFrame {
     }
 
     /** Đóng cửa sổ chính và quay về màn hình đăng nhập. */
-    private void openLogin() {
+    void openLogin() {
         Session.setCurrentUser(null);
         new LoginFrame().setVisible(true);
         dispose();

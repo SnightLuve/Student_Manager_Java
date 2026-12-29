@@ -15,6 +15,9 @@ import javax.swing.JTextField;
 /** Quản lý học kỳ. Chỉ quản trị được thêm, sửa, xóa. */
 public class SemesterPanel extends CrudPanel<Semester> {
 
+    private static final int MIN_YEAR = 2000;      // cùng mốc với năm nhập học của lớp
+    private static final int YEARS_AHEAD = 5;
+
     private final transient SemesterDAO semesterDAO = new SemesterDAO();
 
     private final JTextField txtId = new JTextField();
@@ -82,20 +85,42 @@ public class SemesterPanel extends CrudPanel<Semester> {
         String name = v.text(txtName, "Tên học kỳ", true, 50);
         LocalDate start = v.date(txtStart, "Ngày bắt đầu", true);
         LocalDate end = v.date(txtEnd, "Ngày kết thúc", true);
+        if (start != null) {
+            int maxYear = LocalDate.now().getYear() + YEARS_AHEAD;
+            v.require(start.getYear() >= MIN_YEAR && start.getYear() <= maxYear, txtStart,
+                    "Ngày bắt đầu phải từ năm " + MIN_YEAR + " đến năm " + maxYear);
+        }
         if (start != null && end != null) {
             v.require(end.isAfter(start), txtEnd, "Ngày kết thúc phải sau ngày bắt đầu");
+            v.require(!end.isAfter(start.plusYears(1)), txtEnd, "Học kỳ không được dài quá 1 năm");
         }
         v.throwIfInvalid();
         return new Semester(id, name, start, end);
     }
 
+    /** Hai học kỳ trùng thời gian làm sai thứ tự học kỳ, kéo theo sai cảnh báo học tập. */
+    private void checkOverlap(Semester s) throws SQLException, ValidationException {
+        Semester other = semesterDAO.findOverlap(s).orElse(null);
+        Validator v = new Validator();
+        if (other != null) {
+            String message = "Thời gian trùng với " + other + " ("
+                    + Validator.DATE_FORMAT.format(other.startDate()) + " – "
+                    + Validator.DATE_FORMAT.format(other.endDate()) + ")";
+            v.require(false, txtStart, message);
+            txtEnd.putClientProperty("JComponent.outline", "error");
+        }
+        v.throwIfInvalid();
+    }
+
     @Override
-    protected void insert(Semester s) throws SQLException {
+    protected void insert(Semester s) throws SQLException, ValidationException {
+        checkOverlap(s);
         semesterDAO.insert(s);
     }
 
     @Override
-    protected boolean update(Semester s) throws SQLException {
+    protected boolean update(Semester s) throws SQLException, ValidationException {
+        checkOverlap(s);
         return semesterDAO.update(s);
     }
 

@@ -117,8 +117,9 @@ public class SubjectPanel extends CrudPanel<Subject> {
 
     /** Điểm tổng kết không lưu mà tính từ hệ số, nên đổi hệ số sẽ làm thay đổi cả điểm của các học kỳ cũ. */
     @Override
-    protected String updateWarning(Subject before, Subject after) throws SQLException {
-        if (before.credits() == after.credits() && before.attendanceWeight() == after.attendanceWeight()
+    protected String saveWarning(Subject before, Subject after) throws SQLException {
+        if (before == null || before.credits() == after.credits()
+                && before.attendanceWeight() == after.attendanceWeight()
                 && before.midtermWeight() == after.midtermWeight()) {
             return null;
         }

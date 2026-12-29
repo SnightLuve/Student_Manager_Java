@@ -93,7 +93,20 @@ class BackupDialog extends JDialog {
         runInBackground("Đang đọc danh sách sao lưu…", backupDAO::findAll, this::showBackups, () -> { });
     }
 
+    /** Kiểm tra trước khi sao lưu hoặc phục hồi. */
+    private boolean sessionExpired() {
+        try {
+            return SessionCheck.expired(this);
+        } catch (SQLException e) {
+            MessageUtil.dbError(this, e);
+            return true;
+        }
+    }
+
     private void backup() {
+        if (sessionExpired()) {
+            return;
+        }
         runInBackground("Đang sao lưu…", () -> backupDAO.backup("Sao lưu thủ công"), file -> {
             ActivityLogger.log(LogAction.BACKUP, null, file);
             MessageUtil.info(this, "Đã sao lưu ra file " + file + "\ntrong thư mục sao lưu của SQL Server.");
@@ -102,6 +115,9 @@ class BackupDialog extends JDialog {
     }
 
     private void restore() {
+        if (sessionExpired()) {
+            return;
+        }
         Backup backup = backups.get(table.getSelectedRow());
         Object[] options = {"Phục hồi", "Hủy"};
         int answer = JOptionPane.showOptionDialog(this,

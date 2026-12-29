@@ -36,6 +36,18 @@ public class UserDAO {
         }
     }
 
+    /** Đọc lại một tài khoản, rỗng nếu không còn. */
+    public Optional<User> findById(int userId) throws SQLException {
+        String sql = "SELECT user_id, username, full_name, role, is_active, student_id FROM users WHERE user_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(map(rs)) : Optional.empty();
+            }
+        }
+    }
+
     public List<User> search(String keyword) throws SQLException {
         String sql = """
                 SELECT user_id, username, full_name, role, is_active, student_id FROM users

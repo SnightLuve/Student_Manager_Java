@@ -142,8 +142,8 @@ class StudentExcelTest {
 
     @Test
     void exportedFileCanBeImported() throws IOException {
-        List<Student> students = List.of(EXISTING.get(0), new Student("SV105", "=1+1", "Nữ", LocalDate.of(2004, 2, 29),
-                null, "0912345678", "Huế", StudentStatus.GRADUATED, "CNTT01"));
+        List<Student> students = List.of(EXISTING.get(0), new Student("SV105", "Trần Thị Bình", "Nữ", LocalDate.of(2004, 2, 29),
+                null, "0912345678", "=1+1", StudentStatus.GRADUATED, "CNTT01"));
         File file = folder.resolve("xuat.xlsx").toFile();
         StudentExcel.write(file, students);
         assertEquals(students, StudentExcel.read(file, CLASSES, List.of()).stream().map(ImportRow::student).toList());

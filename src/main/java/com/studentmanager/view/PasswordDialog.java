@@ -86,6 +86,9 @@ class PasswordDialog extends JDialog {
         char[] password = null;
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));   // băm mật khẩu cố ý chậm để khó dò
         try {
+            if (SessionCheck.expired(this)) {
+                return;
+            }
             password = readNewPassword(current, confirm);
             boolean saved = ownPassword
                     ? userDAO.changePassword(user.userId(), current, password)

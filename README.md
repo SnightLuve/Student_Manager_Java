@@ -295,12 +295,14 @@ Ký hiệu: ✅ xong.
 ### Quy tắc nghiệp vụ
 
 - **Phân quyền:** quản trị làm được mọi việc. Người dùng được thêm, sửa sinh viên và điểm, xem các danh mục, không được xóa. Sinh viên chỉ xem và tải bảng điểm của chính mình, không thấy màn hình nào khác.
-- **Tài khoản:** không xóa mà chỉ khóa, vì nhật ký vẫn cần tên người thao tác. Quản trị không tự khóa và không tự bỏ quyền của mình được. Mật khẩu từ 6 đến 64 ký tự.
+- **Tài khoản:** không xóa mà chỉ khóa, vì nhật ký vẫn cần tên người thao tác. Quản trị không tự khóa và không tự bỏ quyền của mình được. Mật khẩu từ 6 đến 64 ký tự, không được toàn khoảng trắng. Tài khoản bị khóa hoặc đổi quyền khi đang mở chương trình thì ở lần tải hoặc lưu dữ liệu kế tiếp phải đăng nhập lại.
 - **Nhật ký:** ghi đăng nhập, đăng xuất, thêm, sửa, xóa, nhập Excel, khóa và mở khóa tài khoản, đổi và đặt lại mật khẩu, sao lưu, phục hồi. Chỉ quản trị xem được, không ai sửa hay xóa được trong chương trình.
+- **Học kỳ:** bắt đầu từ năm 2000 đến 5 năm tới, dài không quá 1 năm, không được trùng thời gian với học kỳ khác.
+- **Nhập điểm** cho sinh viên đã tốt nghiệp, thôi học, hoặc cho học kỳ bắt đầu trước năm nhập học của lớp thì chương trình hỏi lại trước khi lưu.
 - **Điểm tổng kết** = chuyên cần × hệ số + giữa kỳ × hệ số + cuối kỳ × hệ số còn lại, làm tròn 1 chữ số. Thiếu một điểm thành phần thì chưa có điểm tổng kết.
 - **Điểm chữ:** A từ 8,5 · B từ 7,0 · C từ 5,5 · D từ 4,0 · F dưới 4,0. Thang 4 tương ứng: 4, 3, 2, 1, 0.
 - **Đổi hệ số hoặc tín chỉ của môn đã có điểm** sẽ tính lại điểm của cả các học kỳ cũ, chương trình hỏi lại trước khi lưu.
-- **Tài khoản sinh viên:** quản trị tạo ở màn hình Tài khoản, chọn quyền Sinh viên rồi chọn sinh viên trong danh sách (chỉ hiện người chưa có tài khoản), họ tên tự lấy theo hồ sơ. Bảng điểm sinh viên tự tải không có chỗ ký, có ghi chú là bản tham khảo.
+- **Tài khoản sinh viên:** quản trị tạo ở màn hình Tài khoản, chọn quyền Sinh viên rồi chọn sinh viên trong danh sách (chỉ hiện người chưa có tài khoản), họ tên tự lấy theo hồ sơ và tự đổi khi hồ sơ được sửa. Bảng điểm sinh viên tự tải không có chỗ ký, có ghi chú là bản tham khảo.
 - **Phiếu điểm:** in một học kỳ hoặc tất cả. Điểm tích lũy tính môn học lại một lần, lấy lần có điểm cao nhất.
 - **Cảnh báo học tập:** điểm trung bình học kỳ dưới 0,8 ở học kỳ đầu (học kỳ sớm nhất sinh viên có điểm) hoặc dưới 1,0 ở các học kỳ sau. Không tính sinh viên đã tốt nghiệp, thôi học.
 

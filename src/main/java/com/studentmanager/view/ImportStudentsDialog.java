@@ -166,6 +166,9 @@ class ImportStudentsDialog extends JDialog {
 
     private void save() {
         try {
+            if (SessionCheck.expired(this)) {
+                return;
+            }
             studentDAO.insertAll(rows.stream().map(ImportRow::student).toList());
             ActivityLogger.log(LogAction.IMPORT, "students", rows.size() + " SV");
             MessageUtil.info(this, "Đã thêm " + rows.size() + " sinh viên.");

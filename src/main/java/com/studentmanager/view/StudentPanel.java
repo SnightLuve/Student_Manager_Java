@@ -104,8 +104,13 @@ public class StudentPanel extends CrudPanel<Student> {
             return;
         }
         try {
+            if (SessionCheck.expired(this)) {
+                return;
+            }
             StudentExcel.write(file, students);
             MessageUtil.info(this, "Đã xuất " + students.size() + " sinh viên ra file:\n" + file);
+        } catch (SQLException e) {
+            MessageUtil.dbError(this, e);
         } catch (IOException e) {
             MessageUtil.fileError(this, e);
         }
@@ -198,7 +203,7 @@ public class StudentPanel extends CrudPanel<Student> {
     protected Student readForm() throws ValidationException {
         Validator v = new Validator();
         String id = v.code(txtId, "Mã sinh viên", Student.MAX_ID);
-        String name = v.text(txtName, "Họ và tên", true, Student.MAX_NAME);
+        String name = v.personName(txtName, "Họ và tên", Student.MAX_NAME);
         LocalDate birth = v.birthDate(txtBirth, "Ngày sinh");
         String gender = v.choice(cboGender, "giới tính");
         ClassRoom classRoom = v.choice(cboClass, "lớp");

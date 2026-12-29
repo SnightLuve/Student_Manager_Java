@@ -111,6 +111,8 @@ public class StudentDAO {
     }
 
     /**
+     * Sửa sinh viên, đồng thời đổi họ tên trên tài khoản của sinh viên đó (nếu có) trong cùng một transaction.
+     *
      * @param photoChanged false thì giữ nguyên ảnh đang có, bỏ qua tham số photo
      * @return false nếu không còn sinh viên có mã này
      */
@@ -120,13 +122,26 @@ public class StudentDAO {
                        address = ?, status = ?, class_id = ?,
                        photo = CASE WHEN ? = 1 THEN ? ELSE photo END
                 WHERE student_id = ?""";
+        String userSql = "UPDATE users SET full_name = ? WHERE student_id = ?";
         try (Connection con = DBConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            setParameters(ps, student);
-            ps.setInt(9, photoChanged ? 1 : 0);
-            ps.setBytes(10, photo);
-            ps.setString(11, student.studentId());
-            return ps.executeUpdate() > 0;
+             PreparedStatement ps = con.prepareStatement(sql);
+             PreparedStatement userPs = con.prepareStatement(userSql)) {
+            con.setAutoCommit(false);
+            try {
+                setParameters(ps, student);
+                ps.setInt(9, photoChanged ? 1 : 0);
+                ps.setBytes(10, photo);
+                ps.setString(11, student.studentId());
+                boolean found = ps.executeUpdate() > 0;
+                userPs.setNString(1, student.fullName());
+                userPs.setString(2, student.studentId());
+                userPs.executeUpdate();
+                con.commit();
+                return found;
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            }
         }
     }
 

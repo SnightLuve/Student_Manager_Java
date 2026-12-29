@@ -122,12 +122,13 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         throw new UnsupportedOperationException();
     }
 
-    protected void insert(T item) throws SQLException {
+    /** Ném ValidationException nếu có lỗi chỉ kiểm tra được bằng cách hỏi CSDL. */
+    protected void insert(T item) throws SQLException, ValidationException {
         throw new UnsupportedOperationException();
     }
 
     /** @return false nếu bản ghi không còn tồn tại */
-    protected boolean update(T item) throws SQLException {
+    protected boolean update(T item) throws SQLException, ValidationException {
         throw new UnsupportedOperationException();
     }
 
@@ -142,12 +143,12 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
     }
 
     /**
-     * Câu cảnh báo cần người dùng đồng ý trước khi sửa, null nếu không cần hỏi.
+     * Câu cảnh báo cần người dùng đồng ý trước khi lưu, null nếu không cần hỏi.
      *
-     * @param before bản ghi trước khi sửa
+     * @param before bản ghi trước khi sửa, null nếu đang thêm mới
      * @param after bản ghi đọc từ biểu mẫu
      */
-    protected String updateWarning(T before, T after) throws SQLException {
+    protected String saveWarning(T before, T after) throws SQLException {
         return null;
     }
 
@@ -306,6 +307,9 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         boolean unsaved = hasUnsavedChanges();
         refreshing = true;
         try {
+            if (SessionCheck.expired(this)) {
+                return;
+            }
             loadLists();
             rows.setItems(search(txtKeyword.getText()));
             if (unsaved) {
@@ -437,8 +441,11 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
 
     private void save(boolean isNew) {
         try {
+            if (SessionCheck.expired(this)) {
+                return;
+            }
             T item = readForm();
-            String warning = isNew ? null : updateWarning(current, item);
+            String warning = saveWarning(isNew ? null : current, item);
             if (warning != null && !MessageUtil.confirm(this, warning, "Lưu")) {
                 return;
             }
@@ -471,6 +478,9 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
             return;
         }
         try {
+            if (SessionCheck.expired(this)) {
+                return;
+            }
             if (!MessageUtil.confirmDelete(this, deleteMessage(item))) {
                 return;
             }
