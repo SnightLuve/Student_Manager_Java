@@ -1,5 +1,6 @@
 package com.studentmanager.dao;
 
+import com.studentmanager.model.AcademicWarning;
 import com.studentmanager.model.ChartItem;
 import com.studentmanager.model.ScoreGroup;
 import com.studentmanager.model.SemesterGpa;
@@ -133,5 +134,50 @@ public class StatisticsDAO {
         }
     }
 
-    // TODO(Sơn) 6.3: sinh viên bị cảnh báo (gpa dưới 0,8 ở học kỳ đầu hoặc dưới 1,0 ở các kỳ sau)
+    /**
+     * Sinh viên bị cảnh báo học tập: điểm trung bình học kỳ dưới 0,8 ở học kỳ đầu, dưới 1,0 ở các học kỳ sau.
+     * Học kỳ đầu là học kỳ sớm nhất sinh viên có dòng điểm. Bỏ qua sinh viên đã tốt nghiệp hoặc thôi học.
+     *
+     * <p>Số lần cảnh báo được đếm trên mọi học kỳ TRƯỚC khi lọc, nên lọc một học kỳ vẫn ra đúng số lần.
+     * Tham số null nghĩa là không lọc.
+     */
+    public List<AcademicWarning> warnings(String semesterId, String facultyId) throws SQLException {
+        String sql = """
+                WITH results AS (
+                    SELECT g.student_id, g.full_name, g.class_id, g.faculty_id, g.semester_id, g.semester_name,
+                           g.failed_credits, g.gpa, se.start_date,
+                           CAST(CASE WHEN se.start_date = f.first_date THEN 0.8 ELSE 1.0 END AS DECIMAL(4,2)) AS threshold
+                    FROM vw_semester_gpa g
+                    JOIN semesters se ON se.semester_id = g.semester_id
+                    JOIN students st ON st.student_id = g.student_id
+                    CROSS APPLY (SELECT MIN(se2.start_date) AS first_date
+                                 FROM scores sc
+                                 JOIN semesters se2 ON se2.semester_id = sc.semester_id
+                                 WHERE sc.student_id = g.student_id) f
+                    WHERE st.status IN ('STUDYING', 'PAUSED')
+                ), warnings AS (
+                    SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.student_id ORDER BY r.start_date) AS warning_number
+                    FROM results r
+                    WHERE r.gpa < r.threshold
+                )
+                SELECT student_id, full_name, class_id, semester_name, gpa, threshold, failed_credits, warning_number
+                FROM warnings
+                WHERE semester_id = COALESCE(?, semester_id)
+                  AND faculty_id = COALESCE(?, faculty_id)
+                ORDER BY start_date DESC, gpa, student_id""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, semesterId);
+            ps.setString(2, facultyId);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<AcademicWarning> list = new ArrayList<>();
+                while (rs.next()) {
+                    list.add(new AcademicWarning(rs.getString("student_id"), rs.getString("full_name"),
+                            rs.getString("class_id"), rs.getString("semester_name"), rs.getBigDecimal("gpa"),
+                            rs.getBigDecimal("threshold"), rs.getInt("failed_credits"), rs.getInt("warning_number")));
+                }
+                return list;
+            }
+        }
+    }
 }

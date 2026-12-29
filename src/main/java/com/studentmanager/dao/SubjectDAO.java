@@ -32,5 +32,58 @@ public class SubjectDAO {
         }
     }
 
-    // TODO(Sơn) 4.1: insert, update, delete - làm theo FacultyDAO
+    public void insert(Subject subject) throws SQLException {
+        String sql = """
+                INSERT INTO subjects (subject_name, credits, attendance_weight, midterm_weight, subject_id)
+                VALUES (?, ?, ?, ?, ?)""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            setParameters(ps, subject);
+            ps.executeUpdate();
+        }
+    }
+
+    /** @return false nếu không còn môn có mã này */
+    public boolean update(Subject subject) throws SQLException {
+        String sql = """
+                UPDATE subjects SET subject_name = ?, credits = ?, attendance_weight = ?, midterm_weight = ?
+                WHERE subject_id = ?""";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            setParameters(ps, subject);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /** Thứ tự tham số giống nhau ở insert và update. */
+    private void setParameters(PreparedStatement ps, Subject s) throws SQLException {
+        ps.setNString(1, s.subjectName());
+        ps.setInt(2, s.credits());
+        ps.setInt(3, s.attendanceWeight());
+        ps.setInt(4, s.midtermWeight());
+        ps.setString(5, s.subjectId());
+    }
+
+    /** Môn đã có điểm thì SQL Server từ chối xóa (lỗi 547). */
+    public boolean delete(String subjectId) throws SQLException {
+        String sql = "DELETE FROM subjects WHERE subject_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, subjectId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /** Số dòng điểm của môn, sẽ được tính lại nếu đổi hệ số hoặc tín chỉ. */
+    public int countScores(String subjectId) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM scores WHERE subject_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, subjectId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
 }

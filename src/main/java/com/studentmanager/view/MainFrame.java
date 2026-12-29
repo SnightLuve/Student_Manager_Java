@@ -1,5 +1,6 @@
 package com.studentmanager.view;
 
+import com.studentmanager.model.LogAction;
 import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.Session;
 import com.studentmanager.util.UiUtil;
@@ -21,6 +22,7 @@ public class MainFrame extends JFrame {
 
     private final JTabbedPane tabs = new JTabbedPane(JTabbedPane.LEFT);
     private final JMenu mnuGoTo = new JMenu("Màn hình");
+    private final JLabel lblUser = new JLabel();
 
     public MainFrame() {
         super("Quản lý sinh viên");
@@ -45,6 +47,10 @@ public class MainFrame extends JFrame {
 
     /** Thêm màn hình mới ở đây. Ctrl+1, Ctrl+2... tự gán theo thứ tự. */
     private void initTabs() {
+        if (Session.getCurrentUser().isStudent()) {
+            addTab("Bảng điểm", "clipboard-list", new MyScoresPanel());   // sinh viên chỉ có màn hình này
+            return;
+        }
         addTab("Sinh viên", "graduation-cap", new StudentPanel());
         addTab("Khoa", "building-2", new FacultyPanel());
         addTab("Lớp", "users", new ClassRoomPanel());
@@ -54,6 +60,7 @@ public class MainFrame extends JFrame {
         addTab("Thống kê", "chart-column", new StatisticsPanel());
         if (Session.isAdmin()) {
             addTab("Tài khoản", "user-cog", new UserPanel());
+            addTab("Nhật ký", "history", new ActivityLogPanel());
         }
     }
 
@@ -66,10 +73,11 @@ public class MainFrame extends JFrame {
     private JMenuBar createMenuBar() {
         JMenu mnuSystem = new JMenu("Hệ thống");
         mnuSystem.add(menuItem("Tải lại dữ liệu", "F5", this::refreshCurrentTab));
-        // TODO(Sơn) 1.2: thêm mục Đổi mật khẩu
+        mnuSystem.add(menuItem("Đổi mật khẩu", "ctrl D",
+                () -> new PasswordDialog(this, Session.getCurrentUser()).setVisible(true)));
         if (Session.isAdmin()) {
             mnuSystem.add(menuItem("Sao lưu và phục hồi", "ctrl B",
-                    () -> new BackupDialog(this, this::logout).setVisible(true)));
+                    () -> new BackupDialog(this, this::openLogin).setVisible(true)));
         }
         mnuSystem.addSeparator();
         mnuSystem.add(menuItem("Đăng xuất", "ctrl L", this::logout));
@@ -101,19 +109,26 @@ public class MainFrame extends JFrame {
         bar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, UiUtil.BORDER),
                 BorderFactory.createEmptyBorder(6, 14, 6, 14)));
-        bar.add(new JLabel("Đăng nhập: " + Session.getCurrentUser().fullName()
-                + " (" + Session.getCurrentUser().role() + ")"), BorderLayout.WEST);
-        bar.add(new JLabel("F5: tải lại  ·  Ctrl+1…" + tabs.getTabCount() + ": chuyển màn hình"), BorderLayout.EAST);
+        bar.add(lblUser, BorderLayout.WEST);
         return bar;
     }
 
     private void refreshCurrentTab() {
+        // Quản trị có thể vừa sửa họ tên của chính mình ở màn hình Tài khoản
+        lblUser.setText("Đăng nhập: " + Session.getCurrentUser().fullName()
+                + " (" + Session.getCurrentUser().role() + ")");
         if (tabs.getSelectedComponent() instanceof Refreshable panel) {
             panel.refreshData();
         }
     }
 
     private void logout() {
+        ActivityLogger.log(LogAction.LOGOUT, null, null);
+        openLogin();
+    }
+
+    /** Đóng cửa sổ chính và quay về màn hình đăng nhập. */
+    private void openLogin() {
         Session.setCurrentUser(null);
         new LoginFrame().setVisible(true);
         dispose();

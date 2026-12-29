@@ -128,6 +128,16 @@ public class StudentPanel extends CrudPanel<Student> {
     }
 
     @Override
+    protected String tableName() {
+        return "students";
+    }
+
+    @Override
+    protected String recordId(Student s) {
+        return s.studentId();
+    }
+
+    @Override
     protected JComponent createForm() {
         txtBirth.putClientProperty("JTextField.placeholderText", "dd/MM/yyyy");
         JPanel fields = new JPanel(new BorderLayout());

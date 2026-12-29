@@ -12,6 +12,8 @@ import java.awt.Image;
 import java.awt.Insets;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -26,8 +28,11 @@ import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableColumn;
+import javax.swing.text.JTextComponent;
 
 /** Màu sắc, icon và các thành phần giao diện dùng chung. */
 public final class UiUtil {
@@ -37,6 +42,7 @@ public final class UiUtil {
     public static final Color MUTED = new Color(0x5B6B7A);
     public static final Color ERROR = new Color(0xB3261E);
 
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
     private static final Color SELECTION = new Color(0xCFE0F0);
 
     private UiUtil() {
@@ -128,6 +134,31 @@ public final class UiUtil {
         return panel;
     }
 
+    /** Chạy action mỗi khi nội dung ô nhập thay đổi, kể cả khi thay đổi bằng setText. */
+    public static void onChange(JTextComponent field, Runnable action) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                action.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                action.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                action.run();
+            }
+        });
+    }
+
+    /** Số thập phân với dấu phẩy theo cách viết tiếng Việt. Null thì trả về chuỗi rỗng. */
+    public static String formatDecimal(BigDecimal value) {
+        return value == null ? "" : value.toPlainString().replace('.', ',');
+    }
+
     /** Chọn mục đầu tiên thỏa điều kiện, không có thì bỏ chọn. */
     public static <E> void selectItem(JComboBox<E> comboBox, Predicate<E> condition) {
         for (int i = 0; i < comboBox.getItemCount(); i++) {
@@ -196,7 +227,7 @@ public final class UiUtil {
         DefaultTableCellRenderer decimal = new DefaultTableCellRenderer() {
             @Override
             protected void setValue(Object value) {
-                setText(value == null ? "" : ((BigDecimal) value).toPlainString().replace('.', ','));
+                setText(formatDecimal((BigDecimal) value));
             }
         };
         decimal.setHorizontalAlignment(SwingConstants.RIGHT);
@@ -206,6 +237,12 @@ public final class UiUtil {
             @Override
             protected void setValue(Object value) {
                 setText(value == null ? "" : Validator.DATE_FORMAT.format((LocalDate) value));
+            }
+        });
+        table.setDefaultRenderer(LocalDateTime.class, new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                setText(value == null ? "" : DATE_TIME.format((LocalDateTime) value));
             }
         });
     }

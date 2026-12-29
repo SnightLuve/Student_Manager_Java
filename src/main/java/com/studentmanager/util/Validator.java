@@ -6,11 +6,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JPasswordField;
 import javax.swing.text.JTextComponent;
 
 /**
@@ -28,6 +30,11 @@ public final class Validator {
 
     private static final int MIN_AGE = 17;
     private static final int MAX_AGE = 100;
+    private static final int MIN_USERNAME = 3;
+    private static final int MAX_USERNAME = 50;
+    private static final int MIN_PASSWORD = 6;
+    private static final int MAX_PASSWORD = 64;
+    private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9._-]+");
     private static final Pattern CODE = Pattern.compile("[A-Za-z0-9_-]+");
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}");
     private static final Pattern PHONE = Pattern.compile("0\\d{9}");
@@ -94,7 +101,41 @@ public final class Validator {
         return birth;
     }
 
+    /** Tên đăng nhập: bắt buộc, 3–50 ký tự, không dấu, không có khoảng trắng. */
+    public String username(String input, String label) {
+        String value = text(input, label, true, MAX_USERNAME);
+        if (value == null) {
+            return null;
+        }
+        if (value.length() < MIN_USERNAME) {
+            return fail(label + " phải có ít nhất " + MIN_USERNAME + " ký tự");
+        }
+        return USERNAME.matcher(value).matches() ? value
+                : fail(label + " chỉ gồm chữ không dấu, số, dấu chấm, - và _");
+    }
+
     // ----- Kiểm tra ô nhập trên biểu mẫu -----
+
+    public String username(JTextComponent field, String label) {
+        return check(field, () -> username(field.getText(), label));
+    }
+
+    /**
+     * Mật khẩu mới: 6–64 ký tự. Không cắt khoảng trắng ở hai đầu vì đó cũng là một phần của mật khẩu.
+     *
+     * @return mảng ký tự để nơi gọi xóa khỏi bộ nhớ sau khi dùng, null nếu không hợp lệ
+     */
+    public char[] newPassword(JPasswordField field, String label) {
+        return check(field, () -> {
+            char[] value = field.getPassword();
+            if (value.length >= MIN_PASSWORD && value.length <= MAX_PASSWORD) {
+                return value;
+            }
+            Arrays.fill(value, '\0');
+            return fail(value.length == 0 ? label + " không được để trống"
+                    : label + " phải có từ " + MIN_PASSWORD + " đến " + MAX_PASSWORD + " ký tự");
+        });
+    }
 
     public String code(JTextComponent field, String label, int maxLength) {
         return check(field, () -> code(field.getText(), label, maxLength));

@@ -58,6 +58,16 @@ public class ClassRoomPanel extends CrudPanel<ClassRoom> {
     }
 
     @Override
+    protected String tableName() {
+        return "classes";
+    }
+
+    @Override
+    protected String recordId(ClassRoom c) {
+        return c.classId();
+    }
+
+    @Override
     protected JComponent createForm() {
         return UiUtil.form(4, "Mã lớp *", txtId, "Tên lớp *", txtName, "Năm nhập học *", txtYear, "Khoa *", cboFaculty);
     }

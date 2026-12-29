@@ -1,5 +1,6 @@
 package com.studentmanager.util;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -8,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import javax.swing.JComboBox;
+import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import org.junit.jupiter.api.Test;
 
@@ -57,5 +59,19 @@ class ValidatorTest {
     void quaDoDaiThiBaoLoi() {
         v.text(field("a".repeat(11)), "Mã", true, 10);
         assertThrows(ValidationException.class, v::throwIfInvalid);
+    }
+
+    @Test
+    void tenDangNhapVaMatKhau() {
+        assertEquals("an.nguyen", v.username(field(" an.nguyen "), "Tên đăng nhập"));
+        assertArrayEquals(" mk 123".toCharArray(), v.newPassword(new JPasswordField(" mk 123"), "Mật khẩu"));
+        assertDoesNotThrow(v::throwIfInvalid);
+
+        for (String wrong : new String[] {"", "an", "nguyễn", "có cách", "a".repeat(51)}) {
+            assertNull(v.username(field(wrong), "Tên đăng nhập"));
+        }
+        assertNull(v.newPassword(new JPasswordField("12345"), "Mật khẩu"));
+        assertNull(v.newPassword(new JPasswordField("a".repeat(65)), "Mật khẩu"));
+        assertEquals(7, v.getErrors().size());
     }
 }

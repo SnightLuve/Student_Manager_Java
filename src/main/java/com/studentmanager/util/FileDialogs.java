@@ -21,11 +21,20 @@ public final class FileDialogs {
 
     /** @return nơi lưu file .xlsx, null nếu người dùng bấm Hủy hoặc không muốn ghi đè */
     public static File saveExcel(Component parent, String title, String suggestedName) {
-        JFileChooser chooser = createChooser(title, "Excel (.xlsx)", "xlsx");
+        return save(parent, title, suggestedName, "Excel (.xlsx)", "xlsx");
+    }
+
+    /** @return nơi lưu file .pdf, null nếu người dùng bấm Hủy hoặc không muốn ghi đè */
+    public static File savePdf(Component parent, String title, String suggestedName) {
+        return save(parent, title, suggestedName, "PDF (.pdf)", "pdf");
+    }
+
+    private static File save(Component parent, String title, String suggestedName, String fileType, String extension) {
+        JFileChooser chooser = createChooser(title, fileType, extension);
         chooser.setSelectedFile(new File(chooser.getCurrentDirectory(), suggestedName));
         File file = show(chooser, parent, "Lưu");
-        if (file != null && !file.getName().toLowerCase().endsWith(".xlsx")) {
-            file = new File(file.getPath() + ".xlsx");
+        if (file != null && !file.getName().toLowerCase().endsWith("." + extension)) {
+            file = new File(file.getPath() + "." + extension);
         }
         if (file != null && file.exists()) {
             Object[] options = {"Ghi đè", "Hủy"};

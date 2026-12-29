@@ -38,6 +38,17 @@ public final class MessageUtil {
                 "Dữ liệu chưa hợp lệ", JOptionPane.ERROR_MESSAGE);
     }
 
+    /**
+     * Hỏi trước khi làm một việc có ảnh hưởng lớn. Nút mặc định là Hủy để tránh bấm nhầm.
+     *
+     * @param action chữ trên nút đồng ý, ví dụ "Khóa"
+     */
+    public static boolean confirm(Component parent, String message, String action) {
+        Object[] options = {action, "Hủy"};
+        return JOptionPane.showOptionDialog(parent, message, "Xác nhận", JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE, null, options, options[1]) == 0;
+    }
+
     /** Hỏi trước khi xóa. Nút mặc định là Hủy để tránh bấm nhầm. */
     public static boolean confirmDelete(Component parent, String message) {
         Object[] options = {"Xóa", "Hủy"};
@@ -70,12 +81,19 @@ public final class MessageUtil {
         if (detail.contains("UX_students_email")) {
             return "Email này đã được sinh viên khác sử dụng.";
         }
+        if (detail.contains("UQ_users_username")) {
+            return "Tên đăng nhập này đã tồn tại.";
+        }
+        if (detail.contains("UX_users_student")) {
+            return "Sinh viên này đã có tài khoản khác.";
+        }
+        if (detail.contains("PK_scores")) {
+            return "Sinh viên này đã có điểm môn này trong học kỳ đã chọn.\nHãy tìm dòng điểm đó trong bảng để sửa.";
+        }
         if (detail.contains("'UQ_")) {
             return "Tên này đã tồn tại.";
         }
-        // Khóa của bảng điểm gồm nhiều cột nên không gọi là "mã"
-        return detail.contains("'PK_") && !detail.contains("PK_scores")
-                ? "Mã này đã tồn tại." : "Dữ liệu này đã tồn tại.";
+        return detail.contains("'PK_") ? "Mã này đã tồn tại." : "Dữ liệu này đã tồn tại.";
     }
 
     /** Đổi mã lỗi của SQL Server thành câu người dùng hiểu được. */
@@ -97,6 +115,9 @@ public final class MessageUtil {
                 return "Tài khoản SQL Server trong db.properties không có quyền sao lưu hoặc phục hồi.";
             case 3201, 3241, 3189, 3183:
                 return "SQL Server không đọc hoặc ghi được file sao lưu, file có thể đã hỏng hoặc bị xóa.";
+            case 207, 208:
+                return "CSDL đang là bản cũ, thiếu bảng hoặc cột mà chương trình cần.\n"
+                        + "Hãy chạy file database/upgrade_student_role.sql để nâng cấp mà vẫn giữ dữ liệu.";
             case 50000:
                 return detail;
             case 18456:

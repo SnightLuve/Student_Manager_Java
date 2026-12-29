@@ -36,6 +36,16 @@ public class FacultyPanel extends CrudPanel<Faculty> {
     }
 
     @Override
+    protected String tableName() {
+        return "faculties";
+    }
+
+    @Override
+    protected String recordId(Faculty f) {
+        return f.facultyId();
+    }
+
+    @Override
     protected JComponent createForm() {
         return UiUtil.form(3, "Mã khoa *", txtId, "Tên khoa *", txtName, "Số điện thoại", txtPhone);
     }

@@ -2,6 +2,7 @@ package com.studentmanager.view;
 
 import com.studentmanager.dao.ClassRoomDAO;
 import com.studentmanager.dao.StudentDAO;
+import com.studentmanager.model.LogAction;
 import com.studentmanager.util.FileDialogs;
 import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.StudentExcel;
@@ -166,6 +167,7 @@ class ImportStudentsDialog extends JDialog {
     private void save() {
         try {
             studentDAO.insertAll(rows.stream().map(ImportRow::student).toList());
+            ActivityLogger.log(LogAction.IMPORT, "students", rows.size() + " SV");
             MessageUtil.info(this, "Đã thêm " + rows.size() + " sinh viên.");
             dispose();
         } catch (SQLException e) {

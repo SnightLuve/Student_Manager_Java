@@ -33,5 +33,40 @@ public class SemesterDAO {
         }
     }
 
-    // TODO(Sơn) 4.2: insert, update, delete - làm theo FacultyDAO
+    public void insert(Semester semester) throws SQLException {
+        String sql = "INSERT INTO semesters (semester_name, start_date, end_date, semester_id) VALUES (?, ?, ?, ?)";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            setParameters(ps, semester);
+            ps.executeUpdate();
+        }
+    }
+
+    /** @return false nếu không còn học kỳ có mã này */
+    public boolean update(Semester semester) throws SQLException {
+        String sql = "UPDATE semesters SET semester_name = ?, start_date = ?, end_date = ? WHERE semester_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            setParameters(ps, semester);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /** Thứ tự tham số giống nhau ở insert và update. */
+    private void setParameters(PreparedStatement ps, Semester s) throws SQLException {
+        ps.setNString(1, s.semesterName());
+        ps.setObject(2, s.startDate());
+        ps.setObject(3, s.endDate());
+        ps.setString(4, s.semesterId());
+    }
+
+    /** Học kỳ đã có điểm thì SQL Server từ chối xóa (lỗi 547). */
+    public boolean delete(String semesterId) throws SQLException {
+        String sql = "DELETE FROM semesters WHERE semester_id = ?";
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, semesterId);
+            return ps.executeUpdate() > 0;
+        }
+    }
 }

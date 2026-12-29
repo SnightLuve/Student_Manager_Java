@@ -4,7 +4,7 @@
 
 Ứng dụng giúp phòng giáo vụ quản lý **khoa, lớp, sinh viên, môn học, học kỳ và điểm**.
 
-> **Trạng thái:** phần của Huy (Khoa, Lớp, Sinh viên, Excel, Thống kê, Sao lưu) đã đủ chức năng; Môn học, Học kỳ, Điểm, Tài khoản mới xem và tìm kiếm. Xem mục [Chức năng](#-chức-năng).
+> **Trạng thái:** đã đủ các chức năng trong kế hoạch. Xem mục [Chức năng](#-chức-năng).
 
 ---
 
@@ -31,6 +31,7 @@
 | Giao diện           | Java Swing (+ FlatLaf để giao diện hiện đại) |
 | Đọc, ghi Excel      | Apache POI |
 | Biểu đồ             | JFreeChart |
+| Phiếu điểm PDF      | OpenPDF, font Roboto nhúng sẵn |
 | Cơ sở dữ liệu       | Microsoft SQL Server 2017+ (Express/Developer đều được) |
 | Kết nối CSDL        | JDBC (`mssql-jdbc` 12.8)                    |
 | Quản lý build       | Maven                                       |
@@ -65,6 +66,8 @@ sqlcmd -S localhost -U sa -P mat_khau -C -f 65001 -i database/schema.sql
 
 File này tạo CSDL `student_manager`, 8 bảng, 2 view và dữ liệu mẫu.
 ⚠️ Chạy lại file sẽ **xóa và tạo lại** toàn bộ dữ liệu.
+
+**Đã có CSDL từ trước** và muốn giữ dữ liệu thì không chạy lại `schema.sql`, mà chạy [database/upgrade_student_role.sql](database/upgrade_student_role.sql) để thêm quyền Sinh viên.
 
 ### 4. Cấu hình kết nối
 
@@ -110,7 +113,8 @@ java -jar target/student-manager.jar
 | Tên đăng nhập | Mật khẩu   | Quyền          | Ghi chú                              |
 |---------------|------------|----------------|--------------------------------------|
 | `admin`       | `admin123` | Quản trị viên  | Toàn quyền                           |
-| `user`        | `user123`  | Người dùng     | Không được xóa dữ liệu, không được sửa danh mục, không thấy màn hình Tài khoản |
+| `user`        | `user123`  | Người dùng     | Không được xóa dữ liệu, không được sửa danh mục, không thấy màn hình Tài khoản và Nhật ký |
+| `sv001`       | `sinhvien123` | Sinh viên   | Chỉ xem và tải bảng điểm của chính mình |
 
 Mật khẩu được băm bằng **PBKDF2** với muối ngẫu nhiên, không lưu bản rõ.
 
@@ -125,23 +129,25 @@ Student_Manager_Java/
 ├── pom.xml                         # Cấu hình Maven, thư viện, đóng gói .jar
 ├── db.properties.example           # Mẫu cấu hình kết nối, chép thành db.properties
 ├── database/
-│   └── schema.sql                  # Tạo CSDL + dữ liệu mẫu
+│   ├── schema.sql                  # Tạo CSDL + dữ liệu mẫu
+│   └── upgrade_student_role.sql    # Nâng cấp CSDL cũ, giữ dữ liệu
 └── src/
     ├── main/java/com/studentmanager/
     │   ├── Main.java               # Điểm khởi chạy
     │   ├── model/                  # Lớp dữ liệu, mỗi bảng một record
     │   ├── dao/                    # TOÀN BỘ câu lệnh SQL nằm ở đây
     │   │   ├── FacultyDAO.java     # ⭐ DAO mẫu đầy đủ thêm, sửa, xóa, tìm
-    │   │   └── ...                 # DAO khác: đã có tìm kiếm
+    │   │   └── ...                 # Các DAO khác
     │   ├── view/                   # Giao diện Swing (KHÔNG chứa SQL)
     │   │   ├── LoginFrame.java     # Đăng nhập
     │   │   ├── MainFrame.java      # Cửa sổ chính: menu, các màn hình, thanh trạng thái
     │   │   ├── CrudPanel.java      # Khung chung của mọi màn hình quản lý
     │   │   ├── FacultyPanel.java   # ⭐ Màn hình mẫu đầy đủ
-    │   │   └── ...                 # Màn hình khác: đã xem và tìm kiếm
-    │   └── util/                   # Kết nối, kiểm tra dữ liệu, thông báo, băm mật khẩu, ảnh, Excel, giao diện
+    │   │   ├── ActivityLogger.java # Ghi nhật ký sau mỗi thao tác thành công
+    │   │   └── ...                 # Các màn hình khác
+    │   └── util/                   # Kết nối, kiểm tra dữ liệu, thông báo, băm mật khẩu, ảnh, Excel, PDF, giao diện
     ├── main/resources/images/      # Icon SVG (Lucide, giấy phép ISC)
-    └── test/java/                  # Kiểm thử các lớp trong util
+    └── test/java/                  # Kiểm thử các lớp trong util và model
 ```
 
 **Luồng xử lý:** `View` (nhận thao tác người dùng, kiểm tra dữ liệu) → `DAO` (PreparedStatement) → `SQL Server`; kết quả trả về dưới dạng đối tượng `Model` rồi hiển thị lên `JTable`.
@@ -160,6 +166,7 @@ erDiagram
     SUBJECTS  ||--o{ SCORES : "được chấm"
     SEMESTERS ||--o{ SCORES : "thuộc"
     USERS     ||--o{ ACTIVITY_LOGS : "thực hiện"
+    STUDENTS  |o--o| USERS : "đăng nhập bằng"
 
     FACULTIES {
         varchar faculty_id PK
@@ -218,6 +225,7 @@ erDiagram
         nvarchar full_name
         varchar role
         bit is_active
+        varchar student_id FK
     }
 
     ACTIVITY_LOGS {
@@ -240,14 +248,15 @@ erDiagram
 | `subjects` | Môn học | `subject_id` | — |
 | `semesters` | Học kỳ | `semester_id` | — |
 | `scores` | Điểm | `student_id`, `subject_id`, `semester_id` | `student_id` → `students`, `subject_id` → `subjects`, `semester_id` → `semesters` |
-| `users` | Tài khoản | `user_id` | — |
+| `users` | Tài khoản | `user_id` | `student_id` → `students` (chỉ tài khoản sinh viên) |
 | `activity_logs` | Nhật ký thao tác | `log_id` | `user_id` → `users` |
 
 View `vw_score_details` tính điểm tổng kết và điểm chữ; `vw_semester_gpa` tính điểm trung bình học kỳ thang 4. Các giá trị này không lưu trong bảng.
 
 **Ràng buộc chính:**
 - Không xóa được khoa còn lớp, lớp còn sinh viên, môn hoặc học kỳ đã có điểm (`ON DELETE NO ACTION`).
-- Xóa sinh viên thì xóa luôn điểm của sinh viên đó (`ON DELETE CASCADE`).
+- Xóa sinh viên thì xóa luôn điểm của sinh viên đó (`ON DELETE CASCADE`), còn tài khoản thì bỏ liên kết (`ON DELETE SET NULL`) và không đăng nhập được nữa.
+- Mỗi sinh viên có nhiều nhất một tài khoản (*filtered unique index*), chỉ tài khoản quyền Sinh viên mới có `student_id`.
 - `CHECK`: điểm trong khoảng 0–10, số tín chỉ 1–10, tổng hệ số chuyên cần và giữa kỳ dưới 100, ngày kết thúc học kỳ sau ngày bắt đầu, năm khóa ≥ 2000, giới tính và vai trò thuộc danh sách cho phép.
 - Tên đăng nhập, tên khoa, tên môn và tên học kỳ là duy nhất (`UNIQUE`). Email sinh viên cũng duy nhất, nhưng dùng *filtered unique index* (`WHERE email IS NOT NULL`) để nhiều sinh viên có thể để trống email.
 - Cột chứa tiếng Việt dùng kiểu `NVARCHAR`, CSDL dùng collation `Vietnamese_CI_AS`.
@@ -256,14 +265,14 @@ View `vw_score_details` tính điểm tổng kết và điểm chữ; `vw_semest
 
 ## ✅ Chức năng
 
-Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm tiếp · 🔲 chưa làm. Trong mã nguồn, tìm `TODO(Huy)` và `TODO(Sơn)` để thấy chỗ cần viết.
+Ký hiệu: ✅ xong.
 
 | Mã | Chức năng | Loại | Người làm | Trạng thái |
 |---|---|---|---|---|
 | 1.1 | Đăng nhập, đăng xuất | Bắt buộc | Sơn | ✅ |
-| 1.2 | Đổi mật khẩu | Mở rộng | Sơn | 🔲 |
-| 1.3 | Quản lý tài khoản, phân quyền | Mở rộng | Sơn | 🟡 |
-| 1.4 | Nhật ký thao tác | Mở rộng | Sơn | 🔲 |
+| 1.2 | Đổi mật khẩu | Mở rộng | Sơn | ✅ |
+| 1.3 | Quản lý tài khoản, phân quyền | Mở rộng | Sơn | ✅ |
+| 1.4 | Nhật ký thao tác | Mở rộng | Sơn | ✅ |
 | 1.5 | Sao lưu, phục hồi CSDL | Mở rộng | Huy | ✅ |
 | 2.1 | Quản lý khoa | Bắt buộc | Huy | ✅ |
 | 2.2 | Quản lý lớp | Bắt buộc | Huy | ✅ |
@@ -273,24 +282,38 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 | 3.3 | Ảnh sinh viên | Mở rộng | Huy | ✅ |
 | 3.4 | Nhập từ Excel | Mở rộng | Huy | ✅ |
 | 3.5 | Xuất Excel | Mở rộng | Huy | ✅ |
-| 4.1 | Quản lý môn học | Bắt buộc | Sơn | 🟡 |
-| 4.2 | Quản lý học kỳ | Bắt buộc | Sơn | 🟡 |
-| 5.1 | Nhập, sửa, xóa điểm | Bắt buộc | Sơn | 🟡 |
+| 4.1 | Quản lý môn học | Bắt buộc | Sơn | ✅ |
+| 4.2 | Quản lý học kỳ | Bắt buộc | Sơn | ✅ |
+| 5.1 | Nhập, sửa, xóa điểm | Bắt buộc | Sơn | ✅ |
 | 5.2 | Tính điểm tổng kết, điểm chữ | Bắt buộc | Sơn | ✅ |
-| 5.3 | Tìm và lọc điểm | Bắt buộc | Sơn | 🟡 |
-| 5.4 | In phiếu điểm PDF | Mở rộng | Sơn | 🔲 |
+| 5.3 | Tìm và lọc điểm | Bắt buộc | Sơn | ✅ |
+| 5.4 | In phiếu điểm PDF | Mở rộng | Sơn | ✅ |
 | 6.1 | Số liệu tổng quan | Mở rộng | Huy | ✅ |
 | 6.2 | Biểu đồ theo lớp, môn, học kỳ | Mở rộng | Huy | ✅ |
-| 6.3 | Cảnh báo học tập | Mở rộng | Sơn | 🔲 |
+| 6.3 | Cảnh báo học tập | Mở rộng | Sơn | ✅ |
+
+### Quy tắc nghiệp vụ
+
+- **Phân quyền:** quản trị làm được mọi việc. Người dùng được thêm, sửa sinh viên và điểm, xem các danh mục, không được xóa. Sinh viên chỉ xem và tải bảng điểm của chính mình, không thấy màn hình nào khác.
+- **Tài khoản:** không xóa mà chỉ khóa, vì nhật ký vẫn cần tên người thao tác. Quản trị không tự khóa và không tự bỏ quyền của mình được. Mật khẩu từ 6 đến 64 ký tự.
+- **Nhật ký:** ghi đăng nhập, đăng xuất, thêm, sửa, xóa, nhập Excel, khóa và mở khóa tài khoản, đổi và đặt lại mật khẩu, sao lưu, phục hồi. Chỉ quản trị xem được, không ai sửa hay xóa được trong chương trình.
+- **Điểm tổng kết** = chuyên cần × hệ số + giữa kỳ × hệ số + cuối kỳ × hệ số còn lại, làm tròn 1 chữ số. Thiếu một điểm thành phần thì chưa có điểm tổng kết.
+- **Điểm chữ:** A từ 8,5 · B từ 7,0 · C từ 5,5 · D từ 4,0 · F dưới 4,0. Thang 4 tương ứng: 4, 3, 2, 1, 0.
+- **Đổi hệ số hoặc tín chỉ của môn đã có điểm** sẽ tính lại điểm của cả các học kỳ cũ, chương trình hỏi lại trước khi lưu.
+- **Tài khoản sinh viên:** quản trị tạo ở màn hình Tài khoản, chọn quyền Sinh viên rồi chọn sinh viên trong danh sách (chỉ hiện người chưa có tài khoản), họ tên tự lấy theo hồ sơ. Bảng điểm sinh viên tự tải không có chỗ ký, có ghi chú là bản tham khảo.
+- **Phiếu điểm:** in một học kỳ hoặc tất cả. Điểm tích lũy tính môn học lại một lần, lấy lần có điểm cao nhất.
+- **Cảnh báo học tập:** điểm trung bình học kỳ dưới 0,8 ở học kỳ đầu (học kỳ sớm nhất sinh viên có điểm) hoặc dưới 1,0 ở các học kỳ sau. Không tính sinh viên đã tốt nghiệp, thôi học.
 
 ### Phím tắt
 
 | Phím        | Chức năng                    |
 |-------------|------------------------------|
 | `Enter`     | Đăng nhập / Tìm kiếm         |
-| `Ctrl + 1..8` | Chuyển màn hình theo thứ tự bên trái |
+| `Ctrl + 1..9` | Chuyển màn hình theo thứ tự bên trái |
 | `F5`        | Làm mới dữ liệu tab hiện tại |
 | `Alt + T / S / X / M` | Thêm / Sửa / Xóa / Làm mới form |
+| `Ctrl + D`  | Đổi mật khẩu                 |
+| `Ctrl + B`  | Sao lưu và phục hồi (quản trị) |
 | `Ctrl + L`  | Đăng xuất                    |
 | `Ctrl + Q`  | Thoát                        |
 | `F1`        | Giới thiệu                   |
@@ -323,12 +346,14 @@ Ký hiệu: ✅ xong · 🟡 đã có xem và tìm theo từ khóa, cần làm t
 - Kiểm tra dữ liệu bằng `Validator` trước khi gọi DAO.
 - Chú thích (Javadoc) cho lớp và những đoạn xử lý quan trọng.
 
-### Làm tiếp một màn hình (ví dụ: Môn học)
+### Thêm một màn hình quản lý mới
 
-1. Viết `insert / update / delete` trong `SubjectDAO`, làm theo `FacultyDAO`.
-2. Trong `SubjectPanel`, thêm các ô nhập và ghi đè `createForm / fillForm / clearForm / readForm / insert / update / delete`, làm theo `FacultyPanel`. Nút lệnh, bảng, xác nhận xóa và báo lỗi đã có sẵn trong `CrudPanel`.
-3. Giới hạn quyền bằng `canEdit()` và `canDelete()`.
-4. Cần ô lọc (ví dụ màn hình Điểm) thì ghi đè `loadLists()` và `createFilters()`, làm theo `StudentPanel`.
+1. Viết `search / insert / update / delete` trong lớp DAO, làm theo `FacultyDAO`.
+2. Viết lớp kế thừa `CrudPanel`, làm theo `FacultyPanel`: ghi đè `createForm / fillForm / clearForm / readForm / insert / update / delete`. Nút lệnh, bảng, xác nhận xóa và báo lỗi đã có sẵn trong `CrudPanel`.
+3. Ghi đè `tableName()` và `recordId()`, `CrudPanel` sẽ tự ghi nhật ký thao tác.
+4. Giới hạn quyền bằng `canEdit()` và `canDelete()`.
+5. Cần ô lọc thì ghi đè `loadLists()` và `createFilters()`, làm theo `StudentPanel`.
+6. Thêm màn hình vào `MainFrame.initTabs()`.
 
 ---
 

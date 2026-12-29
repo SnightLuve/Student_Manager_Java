@@ -2,6 +2,7 @@ package com.studentmanager.view;
 
 import com.studentmanager.dao.BackupDAO;
 import com.studentmanager.model.Backup;
+import com.studentmanager.model.LogAction;
 import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.UiUtil;
 import java.awt.BorderLayout;
@@ -94,6 +95,7 @@ class BackupDialog extends JDialog {
 
     private void backup() {
         runInBackground("Đang sao lưu…", () -> backupDAO.backup("Sao lưu thủ công"), file -> {
+            ActivityLogger.log(LogAction.BACKUP, null, file);
             MessageUtil.info(this, "Đã sao lưu ra file " + file + "\ntrong thư mục sao lưu của SQL Server.");
             loadBackups();
         }, () -> { });
@@ -114,6 +116,8 @@ class BackupDialog extends JDialog {
             backupDAO.restore(backup);
             return null;
         }, result -> {
+            // Ghi sau khi phục hồi, vì nhật ký ghi trước đó đã bị thay bằng nhật ký trong bản sao lưu
+            ActivityLogger.log(LogAction.RESTORE, null, backup.fileName());
             MessageUtil.info(this, "Đã phục hồi dữ liệu. Hãy đăng nhập lại.");
             dispose();
             afterRestore.run();

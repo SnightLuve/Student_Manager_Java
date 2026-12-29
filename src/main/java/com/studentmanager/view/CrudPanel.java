@@ -1,5 +1,6 @@
 package com.studentmanager.view;
 
+import com.studentmanager.model.LogAction;
 import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.UiUtil;
 import com.studentmanager.util.ValidationException;
@@ -73,6 +74,18 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
     /** Giá trị các cột của một dòng, đúng thứ tự tên cột. */
     protected abstract Object[] toRow(T item);
 
+    // ----- Nhật ký và nhận biết bản ghi: ghi đè khi màn hình có thêm, sửa, xóa -----
+
+    /** Tên bảng ghi vào nhật ký thao tác. */
+    protected String tableName() {
+        throw new UnsupportedOperationException();
+    }
+
+    /** Khóa của bản ghi, để ghi nhật ký và tìm lại dòng vừa lưu trong bảng. */
+    protected String recordId(T item) {
+        throw new UnsupportedOperationException();
+    }
+
     // ----- Danh sách chọn: ghi đè khi màn hình có JComboBox lấy dữ liệu từ CSDL hoặc có ô lọc -----
 
     /** Nạp lại các JComboBox lấy dữ liệu từ CSDL, chạy trước mỗi lần tải bảng. */
@@ -128,6 +141,16 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         return "Xóa " + item + "?\nKhông thể hoàn tác.";
     }
 
+    /**
+     * Câu cảnh báo cần người dùng đồng ý trước khi sửa, null nếu không cần hỏi.
+     *
+     * @param before bản ghi trước khi sửa
+     * @param after bản ghi đọc từ biểu mẫu
+     */
+    protected String updateWarning(T before, T after) throws SQLException {
+        return null;
+    }
+
     /** Nút riêng của màn hình, đặt sau các nút chung. Chỉ bật khi đang chọn một dòng. */
     protected List<JButton> createRowButtons() {
         return List.of();
@@ -145,6 +168,11 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
 
     /** Người dùng hiện tại có được xóa không. */
     protected boolean canDelete() {
+        return true;
+    }
+
+    /** false thì ẩn hẳn nút Xóa, dùng cho màn hình không có chức năng xóa. */
+    protected boolean supportsDelete() {
         return true;
     }
 
@@ -210,6 +238,7 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         btnAdd.addActionListener(e -> save(true));
         btnUpdate.addActionListener(e -> save(false));
         btnDelete.addActionListener(e -> deleteSelected());
+        btnDelete.setVisible(supportsDelete());
         btnClear.addActionListener(e -> resetForm());
 
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -390,7 +419,8 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
             return current + " đang sửa dở nhưng bị lọc ẩn. Bỏ lọc để sửa tiếp, hoặc bấm Làm mới.";
         }
         return current == null
-                ? "Nhập thông tin rồi bấm Thêm, hoặc chọn một dòng để " + (canDelete() ? "sửa, xóa." : "sửa.")
+                ? "Nhập thông tin rồi bấm Thêm, hoặc chọn một dòng để "
+                        + (supportsDelete() && canDelete() ? "sửa, xóa." : "sửa.")
                 : "Đang chọn " + current + ". Muốn thêm mới, bấm Làm mới.";
     }
 
@@ -399,20 +429,33 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
         setCurrent(null);
     }
 
+    /** Bỏ chọn và tải lại bảng, dùng sau khi một nút riêng của màn hình đã thay đổi dữ liệu. */
+    protected final void reload() {
+        resetForm();
+        refreshData();
+    }
+
     private void save(boolean isNew) {
         try {
             T item = readForm();
+            String warning = isNew ? null : updateWarning(current, item);
+            if (warning != null && !MessageUtil.confirm(this, warning, "Lưu")) {
+                return;
+            }
             boolean saved = true;
             if (isNew) {
                 insert(item);
             } else {
                 saved = update(item);
             }
-            resetForm();
-            refreshData();
+            if (saved) {
+                ActivityLogger.log(isNew ? LogAction.INSERT : LogAction.UPDATE, tableName(), recordId(item));
+            }
+            reload();
             if (!saved) {
                 MessageUtil.warning(this, "Bản ghi này không còn trong cơ sở dữ liệu.");
-            } else if (isFiltering() && !rows.items.contains(item)) {
+            } else if (isFiltering()
+                    && rows.items.stream().noneMatch(row -> recordId(row).equals(recordId(item)))) {
                 MessageUtil.info(this, "Đã lưu " + item + ".\nBảng đang được lọc nên không hiện dòng này.");
             }
         } catch (ValidationException e) {
@@ -431,11 +474,12 @@ public abstract class CrudPanel<T> extends JPanel implements Refreshable {
             if (!MessageUtil.confirmDelete(this, deleteMessage(item))) {
                 return;
             }
-            if (!delete(item)) {
+            if (delete(item)) {
+                ActivityLogger.log(LogAction.DELETE, tableName(), recordId(item));
+            } else {
                 MessageUtil.warning(this, "Bản ghi này không còn trong cơ sở dữ liệu.");
             }
-            resetForm();
-            refreshData();
+            reload();
         } catch (SQLException e) {
             MessageUtil.dbError(this, e);
         }

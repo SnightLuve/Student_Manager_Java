@@ -1,6 +1,7 @@
 package com.studentmanager.view;
 
 import com.studentmanager.dao.UserDAO;
+import com.studentmanager.model.LogAction;
 import com.studentmanager.model.User;
 import com.studentmanager.util.MessageUtil;
 import com.studentmanager.util.Session;
@@ -83,8 +84,11 @@ public class LoginFrame extends JFrame {
                 txtPassword.requestFocusInWindow();
             } else if (!user.get().active()) {
                 lblError.setText("Tài khoản đã bị khóa.");
+            } else if (user.get().isStudent() && user.get().studentId() == null) {
+                lblError.setText("Tài khoản chưa gắn với hồ sơ sinh viên nào.");
             } else {
                 Session.setCurrentUser(user.get());
+                ActivityLogger.log(LogAction.LOGIN, null, null);
                 new MainFrame().setVisible(true);
                 dispose();
             }

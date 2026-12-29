@@ -3,6 +3,7 @@ package com.studentmanager.view;
 import com.studentmanager.dao.FacultyDAO;
 import com.studentmanager.dao.SemesterDAO;
 import com.studentmanager.dao.StatisticsDAO;
+import com.studentmanager.model.AcademicWarning;
 import com.studentmanager.model.Faculty;
 import com.studentmanager.model.ScoreGroup;
 import com.studentmanager.model.Semester;
@@ -17,25 +18,21 @@ import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
-import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.border.Border;
+import javax.swing.SwingUtilities;
 
 /**
  * Thống kê: số liệu tổng quan, biểu đồ và điểm trung bình học kỳ của từng sinh viên.
  * Ô lọc áp dụng cho mọi phần, từ khóa chỉ áp dụng cho bảng.
- *
- * <p>TODO(Sơn) 6.3: danh sách cảnh báo học tập.
+ * Nút Cảnh báo học tập mở danh sách sinh viên có điểm trung bình học kỳ dưới ngưỡng, theo cùng bộ lọc.
  */
 public class StatisticsPanel extends CrudPanel<SemesterGpa> {
 
     private static final Locale VIETNAMESE = Locale.forLanguageTag("vi");   // số thập phân dùng dấu phẩy
-
-    private static final Border CARD_BORDER = BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(UiUtil.BORDER), BorderFactory.createEmptyBorder(8, 14, 8, 14));
 
     private final transient StatisticsDAO statisticsDAO = new StatisticsDAO();
     private final transient SemesterDAO semesterDAO = new SemesterDAO();
@@ -44,15 +41,18 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
     private final JComboBox<Semester> cboSemester = UiUtil.filterCombo("Tất cả học kỳ");
     private final JComboBox<Faculty> cboFaculty = UiUtil.filterCombo("Tất cả khoa");
 
-    private final Card studentCard = new Card("Sinh viên đang học");
-    private final Card classCard = new Card("Lớp");
-    private final Card passCard = new Card("Tỷ lệ đạt môn");
-    private final Card averageCard = new Card("Điểm trung bình môn");
+    private final StatCard studentCard = new StatCard("Sinh viên đang học");
+    private final StatCard classCard = new StatCard("Lớp");
+    private final StatCard passCard = new StatCard("Tỷ lệ đạt môn");
+    private final StatCard averageCard = new StatCard("Điểm trung bình môn");
 
     private final JComboBox<ScoreGroup> cboGroup = new JComboBox<>(ScoreGroup.values());
     private final JLabel lblGrades = new JLabel("Phân bố điểm chữ (số kết quả môn)");
     private final BarChart averageChart = new BarChart("0.00", 10);
     private final BarChart gradeChart = new BarChart("0", null);
+
+    private final JButton btnWarnings = UiUtil.button("Cảnh báo học tập", "triangle-alert", 'C');
+    private transient List<AcademicWarning> warnings = List.of();
 
     public StatisticsPanel() {
         super("Thống kê",
@@ -72,9 +72,25 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
     }
 
     @Override
+    protected List<JButton> createToolButtons() {
+        btnWarnings.addActionListener(e -> showWarnings());
+        return List.of(btnWarnings);
+    }
+
+    private void showWarnings() {
+        refreshData();   // để danh sách không cũ hơn dữ liệu đang có
+        Object semester = cboSemester.getSelectedItem();
+        Object faculty = cboFaculty.getSelectedItem();
+        new AcademicWarningDialog(SwingUtilities.getWindowAncestor(this),
+                (semester == null ? "Tất cả học kỳ" : semester) + "  ·  "
+                        + (faculty == null ? "Tất cả khoa" : ((Faculty) faculty).facultyName()),
+                warnings).setVisible(true);
+    }
+
+    @Override
     protected JComponent createSummary() {
         JPanel panel = new JPanel(new GridLayout(1, 0, 12, 0));
-        for (Card card : List.of(studentCard, classCard, passCard, averageCard)) {
+        for (StatCard card : List.of(studentCard, classCard, passCard, averageCard)) {
             panel.add(card);
         }
 
@@ -94,7 +110,7 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
     private static JPanel chartCard(JComponent header, BarChart chart) {
         JPanel card = new JPanel(new BorderLayout(0, 4));
         card.setBackground(Color.WHITE);
-        card.setBorder(CARD_BORDER);
+        card.setBorder(StatCard.CARD_BORDER);
         header.setPreferredSize(new Dimension(header.getPreferredSize().width, 30));
         card.add(header, BorderLayout.NORTH);
         card.add(chart, BorderLayout.CENTER);
@@ -111,6 +127,8 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
         showSummary(summary);
         averageChart.show(statisticsDAO.averages((ScoreGroup) cboGroup.getSelectedItem(), semesterId, facultyId));
         gradeChart.show(summary.results() == 0 ? List.of() : statisticsDAO.letterGrades(semesterId, facultyId));
+        warnings = statisticsDAO.warnings(semesterId, facultyId);
+        btnWarnings.setText("Cảnh báo học tập (" + warnings.size() + ")");
         return statisticsDAO.search(keyword, semesterId, facultyId);
     }
 
@@ -131,30 +149,5 @@ public class StatisticsPanel extends CrudPanel<SemesterGpa> {
     protected Object[] toRow(SemesterGpa s) {
         return new Object[] {s.studentId(), s.fullName(), s.classId(), s.semesterName(),
                 s.totalCredits(), s.failedCredits(), s.gpa()};
-    }
-
-    /** Ô số liệu: tên, con số lớn và một dòng giải thích. */
-    private static final class Card extends JPanel {
-
-        private final JLabel lblValue = new JLabel(" ");
-        private final JLabel lblNote = new JLabel(" ");
-
-        Card(String title) {
-            super(new GridLayout(0, 1, 0, 2));
-            setBackground(Color.WHITE);
-            setBorder(CARD_BORDER);
-            JLabel lblTitle = new JLabel(title);
-            lblTitle.setForeground(UiUtil.MUTED);
-            lblNote.setForeground(UiUtil.MUTED);
-            lblValue.setFont(lblValue.getFont().deriveFont(Font.BOLD, 24f));
-            add(lblTitle);
-            add(lblValue);
-            add(lblNote);
-        }
-
-        void show(String value, String note) {
-            lblValue.setText(value);
-            lblNote.setText(note);
-        }
     }
 }

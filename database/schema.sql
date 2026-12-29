@@ -27,19 +27,6 @@ GO
    1. CÁC BẢNG (tạo bảng cha trước, bảng con sau)
    --------------------------------------------------------------------- */
 
--- Tài khoản đăng nhập
-CREATE TABLE users (
-    user_id       INT IDENTITY(1,1) NOT NULL,
-    username      VARCHAR(50)       NOT NULL,
-    password_hash VARCHAR(255)      NOT NULL,   -- PBKDF2 có muối, xem PasswordUtil.java
-    full_name     NVARCHAR(100)     NOT NULL,
-    role          VARCHAR(10)       NOT NULL CONSTRAINT DF_users_role DEFAULT 'USER',
-    is_active     BIT               NOT NULL CONSTRAINT DF_users_active DEFAULT 1,
-    CONSTRAINT PK_users PRIMARY KEY (user_id),
-    CONSTRAINT UQ_users_username UNIQUE (username),
-    CONSTRAINT CK_users_role CHECK (role IN ('ADMIN', 'USER'))
-);
-
 -- Khoa
 CREATE TABLE faculties (
     faculty_id   VARCHAR(10)   NOT NULL,
@@ -81,6 +68,25 @@ CREATE TABLE students (
 CREATE UNIQUE INDEX UX_students_email ON students (email) WHERE email IS NOT NULL;
 CREATE INDEX IX_students_class ON students (class_id);
 CREATE INDEX IX_classes_faculty ON classes (faculty_id);
+
+-- Tài khoản đăng nhập
+CREATE TABLE users (
+    user_id       INT IDENTITY(1,1) NOT NULL,
+    username      VARCHAR(50)       NOT NULL,
+    password_hash VARCHAR(255)      NOT NULL,   -- PBKDF2 có muối, xem PasswordUtil.java
+    full_name     NVARCHAR(100)     NOT NULL,
+    role          VARCHAR(10)       NOT NULL CONSTRAINT DF_users_role DEFAULT 'USER',
+    is_active     BIT               NOT NULL CONSTRAINT DF_users_active DEFAULT 1,
+    student_id    VARCHAR(15)       NULL,       -- chỉ có ở tài khoản sinh viên
+    CONSTRAINT PK_users PRIMARY KEY (user_id),
+    CONSTRAINT UQ_users_username UNIQUE (username),
+    CONSTRAINT CK_users_role CHECK (role IN ('ADMIN', 'USER', 'STUDENT')),
+    CONSTRAINT CK_users_student CHECK (student_id IS NULL OR role = 'STUDENT'),
+    -- Xóa sinh viên thì tài khoản vẫn còn để giữ nhật ký, nhưng không đăng nhập được nữa
+    CONSTRAINT FK_users_students FOREIGN KEY (student_id) REFERENCES students (student_id) ON DELETE SET NULL
+);
+-- Mỗi sinh viên có nhiều nhất một tài khoản
+CREATE UNIQUE INDEX UX_users_student ON users (student_id) WHERE student_id IS NOT NULL;
 
 -- Môn học. Hệ số cuối kỳ = 100 - chuyên cần - giữa kỳ nên không lưu
 CREATE TABLE subjects (
@@ -216,6 +222,10 @@ INSERT INTO students (student_id, full_name, gender, date_of_birth, email, phone
 ('SV008', N'Bùi Lan Hương',    N'Nữ',  '2006-04-25', 'huong.bui@example.com',  NULL,         N'Hà Nam',     'STUDYING', 'CNTT02'),
 ('SV009', N'Đỗ Văn Nam',       N'Nam', '2006-07-12', 'nam.do@example.com',     '0989123456', N'Bắc Ninh',   'STUDYING', 'CNTT02'),
 ('SV010', N'Ngô Thị Mai',      N'Nữ',  '2006-02-28', NULL,                     NULL,         NULL,          'STUDYING', 'NNA01');
+
+-- sv001 / sinhvien123
+INSERT INTO users (username, password_hash, full_name, role, student_id) VALUES
+('sv001', 'pbkdf2$600000$TCcJe/JYGRB7eGYj0Luo9Q==$IjLj9HQO1emirY6kU9tj7Mf0PLjS8iQSFqXuatbjm4s=', N'Nguyễn Văn An', 'STUDENT', 'SV001');
 
 INSERT INTO subjects (subject_id, subject_name, credits, attendance_weight, midterm_weight) VALUES
 ('CSDL', N'Cơ sở dữ liệu',                  3, 10, 30),
